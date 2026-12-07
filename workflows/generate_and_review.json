@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0",
+  "steps": [
+    {
+      "id": "retrieve",
+      "kind": "knowledge.retrieve",
+      "input": {
+        "query": "roteador blip e atendimento humano"
+      }
+    },
+    {
+      "id": "compile",
+      "kind": "adapter.blip.compile",
+      "depends_on": [
+        "retrieve"
+      ],
+      "input": {
+        "document": {
+          "schema_version": "1.0",
+          "bots": []
+        }
+      }
+    },
+    {
+      "id": "review",
+      "kind": "mars.handoff",
+      "depends_on": [
+        "compile"
+      ],
+      "input": {
+        "instructions": "Revisão humana dos resultados estáticos"
+      }
+    }
+  ],
+  "note": "Substitua o documento de compilação pelo IR validado; este é apenas um workflow declarativo"
+}

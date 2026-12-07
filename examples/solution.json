@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0",
+  "bots": [
+    {"id":"router","role":"router","start":"welcome","states":[
+      {"id":"welcome","title":"Roteador","messages":["Bem-vindo. Escolha um serviço."],"transitions":[{"to":"choose","conditions":[{"comparison":"equals","values":["menu"]}]}],"fallback":"choose"},
+      {"id":"choose","title":"Encaminhamento","messages":["Sua solicitação será encaminhada conforme a configuração do roteador."],"terminal":true}
+    ]},
+    {"id":"main","role":"main","start":"hello","states":[
+      {"id":"hello","messages":["Bem-vindo ao atendimento."],"transitions":[{"to":"goodbye","conditions":[{"comparison":"equals","values":["sair"]}]}],"fallback":"hello"},
+      {"id":"goodbye","messages":["Até logo!"],"terminal":true}
+    ]},
+    {"id":"exceptions","role":"exception","start":"unavailable","states":[{"id":"unavailable","messages":["Não foi possível processar sua solicitação."],"terminal":true}]},
+    {"id":"human","role":"human","start":"handoff","states":[{"id":"handoff","messages":["Vamos direcionar você a um atendente."],"terminal":true}]}
+  ],
+  "routes":[{"from":"router","to":"main","trigger":"serviço principal"},{"from":"router","to":"exceptions","trigger":"falha ou timeout"},{"from":"router","to":"human","trigger":"solicitação de atendente"}],
+  "manual_setup":["Criar os quatro bots no portal", "Configurar os destinos do roteador e a chave de cada subbot", "Criar filas/operadores e habilitar transbordo humano", "Configurar autenticação e segredos das APIs sem colocá-los no JSON"]
+}

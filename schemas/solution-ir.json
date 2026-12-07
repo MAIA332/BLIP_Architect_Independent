@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BLIP Architect Solution IR",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "bots"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "bots": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "role",
+          "start",
+          "states"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "router",
+              "main",
+              "exception",
+              "human",
+              "custom"
+            ]
+          },
+          "start": {
+            "type": "string"
+          },
+          "states": {
+            "type": "array",
+            "minItems": 1
+          }
+        }
+      }
+    },
+    "routes": {
+      "type": "array"
+    },
+    "manual_setup": {
+      "type": "array"
+    }
+  },
+  "additionalProperties": false
+}

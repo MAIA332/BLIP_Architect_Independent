@@ -1,0 +1,59 @@
+"""Isolated compilation service, bearer-protected and safe by default.
+
+Never point it at a public interface without TLS termination + caller isolation.
+"""
+import hmac
+import os
+import json
+import hashlib
+from fastapi import FastAPI, HTTPException, Header
+from pydantic import BaseModel, Field
+from .builder import compile_solution, validate_builder, simulate, create_package, AnalysisError
+from .figma import interpret_file, FigmaAnalysisError
+
+app=FastAPI(title='BLIP Architect Adapter',version='1.0.0',docs_url=None,redoc_url=None,openapi_url=None)
+class Document(BaseModel):
+    document:dict
+class Simulate(BaseModel):
+    document:dict
+    inputs:list[str]=Field(max_length=100)
+
+def _auth(token:str|None):
+    secret=os.environ.get('BLIP_ADAPTER_KEY','')
+    if len(secret)<32:raise HTTPException(503,'ADAPTER_CREDENTIAL_NOT_CONFIGURED')
+    if not token or not hmac.compare_digest(token,'Bearer '+secret):
+        raise HTTPException(401,'ADAPTER_AUTH_REQUIRED')
+
+def _fail(exc):raise HTTPException(422,str(exc)) from exc
+
+@app.get('/health')
+async def health():return {'status':'ok','adapter':'blip','version':'1.0.0'}
+
+@app.post('/v1/compile')
+async def compile_api(body:Document,authorization:str|None=Header(None)):
+    _auth(authorization)
+    try:
+        result=compile_solution(body.document)
+        checks={key:validate_builder(flow) for key,flow in result['flows'].items()}
+        if not all(x['valid'] for x in checks.values()):raise AnalysisError('COMPILED_GRAPH_FAILED')
+        return {'result':result,'validations':checks,
+                'package_sha256':hashlib.sha256(create_package(body.document)).hexdigest()}
+    except AnalysisError as exc:_fail(exc)
+
+@app.post('/v1/validate')
+async def validate_api(body:Document,authorization:str|None=Header(None)):
+    _auth(authorization)
+    try:return validate_builder(body.document)
+    except AnalysisError as exc:_fail(exc)
+
+@app.post('/v1/simulate')
+async def simulate_api(body:Simulate,authorization:str|None=Header(None)):
+    _auth(authorization)
+    try:return simulate(body.document,body.inputs)
+    except AnalysisError as exc:_fail(exc)
+
+@app.post('/v1/figma/interpret')
+async def interpret_figma_api(body:Document,authorization:str|None=Header(None)):
+    _auth(authorization)
+    try:return interpret_file(body.document)
+    except FigmaAnalysisError as exc:_fail(exc)

@@ -1,0 +1,24 @@
+{
+  "version": "1.0.0",
+  "cases": [
+    {
+      "id": "multi-bot-has-router",
+      "operator": "exists",
+      "artifact_key": "compiled",
+      "pointer": "/flows/router"
+    },
+    {
+      "id": "multi-bot-has-human",
+      "operator": "exists",
+      "artifact_key": "compiled",
+      "pointer": "/flows/human"
+    },
+    {
+      "id": "version-contract",
+      "operator": "equals",
+      "artifact_key": "compiled",
+      "pointer": "/schema_version",
+      "expected": "1.0"
+    }
+  ]
+}

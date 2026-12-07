@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0",
+  "bots": [
+    "router",
+    "main",
+    "exceptions",
+    "human"
+  ],
+  "routing_policies": {
+    "error": "exceptions",
+    "human_request": "human"
+  },
+  "required_manual_setup": [
+    "Bot IDs no roteador",
+    "Filas e transbordo humano",
+    "Credenciais API por cliente"
+  ],
+  "fail_closed": true
+}
