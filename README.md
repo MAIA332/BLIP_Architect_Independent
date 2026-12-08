@@ -1,8 +1,16 @@
-# BLIP Architect v1.1 — especialista independente para Van Gogh / NEVE
+# BLIP Architect v1.2 — especialista independente para Van Gogh / NEVE
 
 **Repositório público:** https://github.com/MAIA332/BLIP_Architect_Independent
 
 Plataforma para especificar, inspecionar, validar estaticamente e empacotar fluxos BLIP Builder, com atenção a roteamento multi-bot, atendimento humano, contextos/variáveis, API de comandos, Figma e publicação controlada. O plugin **não** é um publicador automático de bots. A aceitação final exige importação e execução no Builder de um tenant autorizado.
+
+## Novidades v1.2 — execução portátil multi-tenant (Van Gogh API 1.1)
+
+- `manifest.json` declara `configuration[]` e 13 `capabilities[]` do adaptador: análise, catálogo Postman, edição de Builder, simulação Desk, transformação de Figma/API e operações externas com aprovação por instalação.
+- `blip_architect/portable.py` implementa leitura/escrita de comandos BLIP com host fixado pelo `contract_id`, além de snapshot, gravação com read-back e rollback **do rascunho** do Builder. Não publica o bot principal em produção.
+- `blip_architect/figma_generate.py` e `api_blueprint.py` geram artefatos a partir de mapeamentos explícitos sem executar chamadas Postman nem copiar tokens.
+- `POST /v1/portable/execute` é uma rota de adaptador isolado que requer o token de integração Core→adapter. Segredos BLIP são fornecidos pelo Core por instalação após validação do contrato.
+- `docs/BLIP_ARCHITECT_V120_RUNTIME_AND_GAPS.md` contém status por requisito, política de privacidade, limitações e próximos passos; o host é agnóstico ao BLIP.
 
 ## Novidades v1.1 — referências BLIP e arquivos reais
 
@@ -48,11 +56,12 @@ Configure no Coolify `BLIP_ADAPTER_KEY` (mínimo 32 caracteres aleatórios), red
 | `POST /v1/simulate` | simula condições `input` suportadas, sem efeitos |
 | `POST /v1/figma/interpret` | extrai evidências semânticas de Figma REST |
 | `POST /v1/reference/analyze` | **novo:** inventário estático de export Builder |
-| `POST /v1/postman/catalog` | **novo:** inventário Postman sanitizado |
+| `POST /v1/postman/catalog` | inventário Postman sanitizado |
+| `POST /v1/portable/execute` | **v1.2:** operador portátil com configuração/ACL/efeitos via Core |
 
 Todas as rotas `POST` exigem `Authorization: Bearer <BLIP_ADAPTER_KEY>`. Nunca exponha o serviço à Internet sem autenticação adicional de rede, TLS, rate-limit e limites de upload na borda.
 
-**Importante:** o snapshot do Van Gogh analisado só encaminha `compile`, `validate`, `simulate` e `figma/interpret`, com limite de 350.000 caracteres por documento. Para usar as **duas novas rotas** e exports grandes pela interface, implemente no Core um contrato com artifact IDs/sha256, ACL por cliente, worker assíncrono e endpoint de relatório — conforme `docs/VAN_GOGH_COMPATIBILITY_20261208.md`. Não tente enviar o arquivo de 1+ MiB pela rota atual; não faça truncamento silencioso.
+**Histórico:** o snapshot anterior do Van Gogh só encaminhava `compile`, `validate`, `simulate` e `figma/interpret`, com limite de 350.000 caracteres por documento. Para usar as **duas novas rotas** e exports grandes pela interface, implemente no Core um contrato com artifact IDs/sha256, ACL por cliente, worker assíncrono e endpoint de relatório — conforme `docs/VAN_GOGH_COMPATIBILITY_20261208.md`. Não tente enviar o arquivo de 1+ MiB pela rota atual; não faça truncamento silencioso.
 
 ## Instalar como plugin no Van Gogh
 
@@ -63,7 +72,7 @@ Todas as rotas `POST` exigem `Authorization: Bearer <BLIP_ADAPTER_KEY>`. Nunca e
 5. Implante o adaptador isolado no Coolify e configure `NEVE_BLIP_ADAPTER_URL` / `NEVE_BLIP_ADAPTER_KEY` no Core. Não copie a chave para prompts ou GitHub.
 6. Antes de publicar bots, revise o esquema gerado, importe em tenant BLIP autorizado, valide APIs/segredos, filas/handoff e execute casos reais de regressão.
 
-**Limite de contrato do Van Gogh:** o manifesto intencionalmente conserva `knowledge.retrieval.mode=none` e `knowledge.sources=[]`, porque `checked_bundle` do Core analisado rejeita fontes declaradas (`PLUGIN_KNOWLEDGE_REQUIRES_F3`). Isso **não impede** importar o conteúdo de `knowledge/` por instalação via API dedicada; não altere essas propriedades até implantar suporte F3.
+**Limite de contrato de conhecimento do Van Gogh:** o manifesto intencionalmente conserva `knowledge.retrieval.mode=none` e `knowledge.sources=[]`, porque `checked_bundle` do Core analisado rejeita fontes declaradas (`PLUGIN_KNOWLEDGE_REQUIRES_F3`). Isso **não impede** importar o conteúdo de `knowledge/` por instalação via API dedicada; não altere essas propriedades até implantar suporte F3.
 
 ## Segurança / dados sensíveis
 
@@ -87,3 +96,7 @@ Os três arquivos de referência fornecidos pelo usuário devem permanecer **for
 - Executar Script: https://help.blip.ai/hc/pt-br/articles/4474389817623-A%C3%A7%C3%A3o-Executar-script
 - Atendimento humano: https://help.blip.ai/hc/pt-br/articles/4474381608471-Como-configurar-o-Atendimento-Humano-Desk-no-Builder
 - Community: https://community.blip.ai/ (pode exigir autenticação; conteúdo não extraído sem acesso)
+
+## Instalações multi-tenant v1.2
+
+Veja `docs/BLIP_ARCHITECT_V120_RUNTIME_AND_GAPS.md` e o manual do host `docs/VG_PORTABLE_PLUGIN_RUNTIME_MULTI_TENANT_20261208.md` no repositório Van Gogh. Cada instalação recebe suas próprias credenciais, configurações e artefatos; o adaptador nunca obtém permissões de administração do host. Configure `NEVE_PLUGIN_ADAPTERS_JSON`, `NEVE_PLUGIN_ADAPTER_BLIP_KEY` no Core e `BLIP_ADAPTER_KEY` no adaptador via segredo Coolify (nunca no GitHub).

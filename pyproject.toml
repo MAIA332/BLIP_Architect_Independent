@@ -3,13 +3,13 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 [project]
 name = "neve-blip-architect"
-version = "1.1.0"
+version = "1.2.0"
 description = "BLIP Builder graph compiler and validator, independently deployed"
 requires-python = ">=3.11"
 dependencies = []
 [project.optional-dependencies]
-server = ["fastapi>=0.110,<1", "uvicorn>=0.27,<1"]
-tests = ["pytest>=7,<10", "httpx>=0.26,<1"]
+server = ["fastapi>=0.110,<1", "uvicorn>=0.27,<1", "httpx>=0.26,<1", "tzdata>=2025.2"]
+tests = ["pytest>=7,<10", "pytest-asyncio>=0.24,<2", "httpx>=0.26,<1"]
 [project.scripts]
 blip-architect = "blip_architect.cli:main"
 [tool.setuptools.packages.find]

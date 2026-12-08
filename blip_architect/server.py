@@ -12,8 +12,9 @@ from .builder import compile_solution, validate_builder, simulate, create_packag
 from .figma import interpret_file, FigmaAnalysisError
 from .reference import analyze_builder_reference
 from .postman_catalog import catalog_postman
+from .portable import dispatch
 
-app=FastAPI(title='BLIP Architect Adapter',version='1.1.0',docs_url=None,redoc_url=None,openapi_url=None)
+app=FastAPI(title='BLIP Architect Adapter',version='1.2.0',docs_url=None,redoc_url=None,openapi_url=None)
 class Document(BaseModel):
     document:dict
 class Simulate(BaseModel):
@@ -29,7 +30,7 @@ def _auth(token:str|None):
 def _fail(exc):raise HTTPException(422,str(exc)) from exc
 
 @app.get('/health')
-async def health():return {'status':'ok','adapter':'blip','version':'1.1.0'}
+async def health():return {'status':'ok','adapter':'blip','version':'1.2.0'}
 
 @app.post('/v1/compile')
 async def compile_api(body:Document,authorization:str|None=Header(None)):
@@ -72,4 +73,16 @@ async def postman_catalog_api(body:Document, authorization:str|None=Header(None)
     """Return a sanitized command inventory; no HTTP requests are dispatched."""
     _auth(authorization)
     try:return catalog_postman(body.document)
+    except AnalysisError as exc:_fail(exc)
+
+class PortableRequest(BaseModel):
+    operation:str=Field(min_length=2,max_length=100)
+    configuration:dict=Field(default_factory=dict)
+    args:dict=Field(default_factory=dict)
+    document:dict|None=None
+
+@app.post('/v1/portable/execute')
+async def portable_execute(body:PortableRequest,authorization:str|None=Header(None)):
+    _auth(authorization)
+    try:return await dispatch(body.operation,body.configuration,body.args,body.document)
     except AnalysisError as exc:_fail(exc)

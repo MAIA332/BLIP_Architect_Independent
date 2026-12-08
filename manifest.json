@@ -2,8 +2,8 @@
   "schemaVersion": "1.0",
   "id": "blip-architect",
   "name": "BLIP Architect",
-  "description": "BLIP Builder/Desk reference analysis, inert command catalog, typed flow compiler and deterministic QA; external adapter remains isolated",
-  "version": "1.1.0",
+  "description": "Tenant-scoped BLIP Builder editor, validator, safe command catalog, Desk simulation, Figma evidence mapping and approval-gated draft deployment",
+  "version": "1.2.0",
   "icon": "puzzle",
   "scopes": [
     "chat",
@@ -57,6 +57,169 @@
     "allowedHosts": []
   },
   "compatibility": {
-    "minNevePluginApi": "1.0"
-  }
+    "minNevePluginApi": "1.1"
+  },
+  "configuration": [
+    {
+      "key": "contract_id",
+      "label": "Contract ID BLIP",
+      "kind": "string",
+      "required": false,
+      "placeholder": "meucontrato",
+      "description": "Identificador do tenant na URL https://{contract_id}.http.msging.net/commands"
+    },
+    {
+      "key": "bot_key",
+      "label": "Chave HTTP do bot",
+      "kind": "secret",
+      "required": false,
+      "description": "Armazenada criptografada por instalação; nunca no manifesto ou nos artefatos"
+    },
+    {
+      "key": "desk_key",
+      "label": "Chave do Desk (opcional)",
+      "kind": "secret",
+      "required": false,
+      "description": "Credencial distinta para operações Desk com escopo apropriado"
+    },
+    {
+      "key": "builder_bot_id",
+      "label": "Identificador do bot Builder",
+      "kind": "string",
+      "required": false
+    },
+    {
+      "key": "timezone",
+      "label": "Fuso do atendimento",
+      "kind": "string",
+      "required": false,
+      "default": "America/Sao_Paulo"
+    },
+    {
+      "key": "figma_file_key",
+      "label": "Chave do arquivo Figma",
+      "kind": "string",
+      "required": false
+    },
+    {
+      "key": "figma_mcp_connection_id",
+      "label": "Conexão MCP Figma (opcional)",
+      "kind": "string",
+      "required": false,
+      "description": "Requer broker MCP autorizado no Van Gogh; não confundir com OAuth REST"
+    },
+    {
+      "key": "allow_live_subflow_publish",
+      "label": "Autorizar publicação de subfluxos (futuro)",
+      "kind": "boolean",
+      "required": false,
+      "default": false
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "reference.analyze",
+      "label": "Analisar export Builder",
+      "effect": "compute",
+      "adapterOperation": "reference/analyze",
+      "requiresArtifact": true,
+      "requiresApproval": false
+    },
+    {
+      "id": "postman.catalog",
+      "label": "Catalogar Postman",
+      "effect": "compute",
+      "adapterOperation": "postman/catalog",
+      "requiresArtifact": true,
+      "requiresApproval": false
+    },
+    {
+      "id": "api.blueprint",
+      "label": "Gerar ação Builder de Postman",
+      "effect": "compute",
+      "adapterOperation": "api/blueprint",
+      "requiresArtifact": true,
+      "requiresApproval": false
+    },
+    {
+      "id": "flow.validate",
+      "label": "Validar integridade Builder",
+      "effect": "compute",
+      "adapterOperation": "flow/validate",
+      "requiresArtifact": true,
+      "requiresApproval": false
+    },
+    {
+      "id": "flow.edit",
+      "label": "Editar Builder sem perda de metadados",
+      "effect": "compute",
+      "adapterOperation": "flow/edit",
+      "requiresArtifact": true,
+      "requiresApproval": false
+    },
+    {
+      "id": "desk.simulate",
+      "label": "Simular Desk e horários",
+      "effect": "compute",
+      "adapterOperation": "desk/simulate",
+      "requiresArtifact": false,
+      "requiresApproval": false
+    },
+    {
+      "id": "figma.interpret",
+      "label": "Analisar Figma",
+      "effect": "compute",
+      "adapterOperation": "figma/interpret",
+      "requiresArtifact": true,
+      "requiresApproval": false
+    },
+    {
+      "id": "figma.generate",
+      "label": "Gerar Builder com mapeamento Figma explícito",
+      "effect": "compute",
+      "adapterOperation": "figma/generate",
+      "requiresArtifact": true,
+      "requiresApproval": false
+    },
+    {
+      "id": "commands.read",
+      "label": "Ler comando BLIP",
+      "effect": "read",
+      "adapterOperation": "commands/read",
+      "requiresArtifact": false,
+      "requiresApproval": false
+    },
+    {
+      "id": "commands.write",
+      "label": "Executar comando BLIP mutável",
+      "effect": "external_write",
+      "adapterOperation": "commands/write",
+      "requiresArtifact": false,
+      "requiresApproval": true
+    },
+    {
+      "id": "publish.stage",
+      "label": "Gravar rascunho Builder com snapshot",
+      "effect": "external_write",
+      "adapterOperation": "publish/stage",
+      "requiresArtifact": true,
+      "requiresApproval": true
+    },
+    {
+      "id": "publish.rollback",
+      "label": "Restaurar rascunho por recibo",
+      "effect": "external_write",
+      "adapterOperation": "publish/rollback",
+      "requiresArtifact": false,
+      "requiresApproval": true
+    },
+    {
+      "id": "e2e.connectivity",
+      "label": "Teste real de conectividade (não conversa E2E)",
+      "effect": "read",
+      "adapterOperation": "e2e/connectivity",
+      "requiresArtifact": false,
+      "requiresApproval": false
+    }
+  ]
 }
