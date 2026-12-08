@@ -196,19 +196,19 @@ def compile_solution(spec: dict) -> dict:
             'required_manual_setup':copy.deepcopy(spec.get('manual_setup',[])),
             'source_sha256':hashlib.sha256(_dump(spec)).hexdigest()}
 
-def _flow(document: Any) -> dict:
+def _flow(document: Any, *, max_states: int = MAX_STATES) -> dict:
     if not isinstance(document,dict):raise AnalysisError('BLIP_FLOW_INVALID')
     # Allow one well-known envelope but never silently guess an arbitrary nested key.
     flow=document.get('flow',document)
-    if not isinstance(flow,dict) or not flow or len(flow)>MAX_STATES:
+    if not isinstance(flow,dict) or not flow or len(flow)>max_states:
         raise AnalysisError('BLIP_FLOW_INVALID')
     if not all(isinstance(v,dict) and '$contentActions' in v and '$conditionOutputs' in v for v in flow.values()):
         raise AnalysisError('BLIP_FLOW_SHAPE_UNSUPPORTED')
     return flow
 
-def validate_builder(document: dict) -> dict:
+def validate_builder(document: dict, *, max_states: int = MAX_STATES) -> dict:
     """Static checks, not a substitute for publishing to a real BLIP Builder."""
-    flow=_flow(document);errors=[];warnings=[];roots=[];adj={}
+    flow=_flow(document,max_states=max_states);errors=[];warnings=[];roots=[];adj={}
     for key,state in flow.items():
         if not isinstance(key,str) or not key:errors.append('STATE_KEY_INVALID')
         if state.get('id') != key:errors.append(f'STATE_ID_MISMATCH:{key}')
@@ -217,13 +217,19 @@ def validate_builder(document: dict) -> dict:
         for edge in state.get('$conditionOutputs',[]):
             if not isinstance(edge,dict):errors.append(f'EDGE_INVALID:{key}');continue
             target=edge.get('stateId');links.append(target)
-            if target not in flow:errors.append(f'EDGE_TARGET_MISSING:{key}:{target}')
+            if target not in flow:
+                if isinstance(target,str) and re.fullmatch(r'\{\{\s*[a-zA-Z_][a-zA-Z0-9_.@-]*\s*\}\}',target):
+                    warnings.append(f'DYNAMIC_TARGET_REQUIRES_RUNTIME_BINDING:{key}')
+                else:errors.append(f'EDGE_TARGET_MISSING:{key}:{target}')
         fallback=state.get('$defaultOutput')
         if fallback:
             if not isinstance(fallback,dict):errors.append(f'FALLBACK_INVALID:{key}')
             else:
                 target=fallback.get('stateId');links.append(target)
-                if target not in flow:errors.append(f'FALLBACK_TARGET_MISSING:{key}:{target}')
+                if target not in flow:
+                    if isinstance(target,str) and re.fullmatch(r'\{\{\s*[a-zA-Z_][a-zA-Z0-9_.@-]*\s*\}\}',target):
+                        warnings.append(f'DYNAMIC_FALLBACK_REQUIRES_RUNTIME_BINDING:{key}')
+                    else:errors.append(f'FALLBACK_TARGET_MISSING:{key}:{target}')
         elif not state.get('$conditionOutputs'):
             warnings.append(f'TERMINAL_WITHOUT_FALLBACK:{key}')
         for typ in ('$contentActions','$enteringCustomActions','$leavingCustomActions'):
@@ -276,6 +282,8 @@ def simulate(flow: dict, inputs: list[str], *, max_steps: int=100) -> dict:
         node=flow[current];destination=None
         for edge in node.get('$conditionOutputs',[]):
             tests=edge.get('conditions',[])
+            if any(not isinstance(t,dict) or t.get('source') != 'input' or t.get('comparison') not in ('equals','contains','exists') for t in tests):
+                return {'terminated':False,'final_state':current,'trace':trace,'reason':'context_conditions_not_simulated'}
             if not tests:continue
             def matches(test):
                 if test.get('source') != 'input':return False
@@ -292,6 +300,8 @@ def simulate(flow: dict, inputs: list[str], *, max_steps: int=100) -> dict:
                      'messages':[act.get('action',{}).get('settings',{}).get('content')
                        for act in node.get('$contentActions',[]) if isinstance(act,dict)
                        and act.get('action',{}).get('type')=='SendMessage']})
+        if isinstance(destination,str) and destination not in flow:
+            return {'terminated':False,'final_state':current,'trace':trace,'reason':'dynamic_target_requires_binding'}
         if destination is None:
             return {'terminated':True,'final_state':current,'trace':trace,'reason':'terminal'}
         current=destination

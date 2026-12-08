@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 [project]
 name = "neve-blip-architect"
-version = "1.0.0"
+version = "1.1.0"
 description = "BLIP Builder graph compiler and validator, independently deployed"
 requires-python = ">=3.11"
 dependencies = []

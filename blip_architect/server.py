@@ -10,8 +10,10 @@ from fastapi import FastAPI, HTTPException, Header
 from pydantic import BaseModel, Field
 from .builder import compile_solution, validate_builder, simulate, create_package, AnalysisError
 from .figma import interpret_file, FigmaAnalysisError
+from .reference import analyze_builder_reference
+from .postman_catalog import catalog_postman
 
-app=FastAPI(title='BLIP Architect Adapter',version='1.0.0',docs_url=None,redoc_url=None,openapi_url=None)
+app=FastAPI(title='BLIP Architect Adapter',version='1.1.0',docs_url=None,redoc_url=None,openapi_url=None)
 class Document(BaseModel):
     document:dict
 class Simulate(BaseModel):
@@ -27,7 +29,7 @@ def _auth(token:str|None):
 def _fail(exc):raise HTTPException(422,str(exc)) from exc
 
 @app.get('/health')
-async def health():return {'status':'ok','adapter':'blip','version':'1.0.0'}
+async def health():return {'status':'ok','adapter':'blip','version':'1.1.0'}
 
 @app.post('/v1/compile')
 async def compile_api(body:Document,authorization:str|None=Header(None)):
@@ -57,3 +59,17 @@ async def interpret_figma_api(body:Document,authorization:str|None=Header(None))
     _auth(authorization)
     try:return interpret_file(body.document)
     except FigmaAnalysisError as exc:_fail(exc)
+
+@app.post('/v1/reference/analyze')
+async def reference_analyze_api(body:Document, authorization:str|None=Header(None)):
+    """Privacy-preserving static audit; the incoming JSON stays inside the adapter."""
+    _auth(authorization)
+    try:return analyze_builder_reference(body.document)
+    except AnalysisError as exc:_fail(exc)
+
+@app.post('/v1/postman/catalog')
+async def postman_catalog_api(body:Document, authorization:str|None=Header(None)):
+    """Return a sanitized command inventory; no HTTP requests are dispatched."""
+    _auth(authorization)
+    try:return catalog_postman(body.document)
+    except AnalysisError as exc:_fail(exc)

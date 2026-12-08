@@ -2,8 +2,8 @@
   "schemaVersion": "1.0",
   "id": "blip-architect",
   "name": "BLIP Architect",
-  "description": "Independent BLIP Builder specialist with compiled flows, HTTP action contracts and deterministic validation",
-  "version": "1.0.0",
+  "description": "BLIP Builder/Desk reference analysis, inert command catalog, typed flow compiler and deterministic QA; external adapter remains isolated",
+  "version": "1.1.0",
   "icon": "puzzle",
   "scopes": [
     "chat",

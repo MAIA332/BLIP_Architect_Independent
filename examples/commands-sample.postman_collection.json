@@ -1,0 +1,6 @@
+{
+  "info": {"name":"BLIP public synthetic commands", "schema":"https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
+  "item": [{"name":"Desk", "item":[
+    {"name":"Listar filas (exemplo)","request":{"method":"POST","header":[{"key":"Authorization","value":"{{Authorization}}"}],"url":"https://{{contractId}}.http.msging.net/commands","body":{"mode":"raw","raw":"{\"id\":\"{{guid}}\",\"to\":\"postmaster@desk.msging.net\",\"method\":\"get\",\"uri\":\"/attendance-queues\"}"}}}
+  ]}]
+}

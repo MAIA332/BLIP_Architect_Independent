@@ -1,0 +1,13 @@
+{
+  "schema_version": "1.1",
+  "source": "synthetic-anonymized-structural-cases",
+  "cases": [
+    {"id": "dynamic_destination", "description": "Variable target is a runtime binding, not missing literal state", "expected": "DYNAMIC_TARGET_REQUIRES_RUNTIME_BINDING", "approval": "runtime_fixture"},
+    {"id": "literal_missing_target", "description": "Undefined literal transition remains a hard error", "expected": "EDGE_TARGET_MISSING", "approval": "none"},
+    {"id": "desk_no_agent", "description": "No agent available -> controlled fallback", "expected": "manual_tenant_e2e", "approval": "tenant"},
+    {"id": "desk_outside_hours", "description": "Out of service time or holiday -> configured path", "expected": "manual_tenant_e2e", "approval": "tenant"},
+    {"id": "postman_get_via_post", "description": "POST transport with get command remains read", "expected": "read", "approval": "none"},
+    {"id": "credential_redaction", "description": "No literal authentication fields included in report", "expected": "no_secret_leak", "approval": "none"},
+    {"id": "scripts_not_executed", "description": "Scripts never run during import/inspection", "expected": "no_execution", "approval": "none"}
+  ]
+}

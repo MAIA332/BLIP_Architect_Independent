@@ -1,0 +1,18 @@
+{
+  "flow": {
+    "onboarding": {
+      "id": "onboarding", "root": true, "$title": "Inicio (sintetico)",
+      "$contentActions": [{"action":{"type":"SendMessage","settings":{"type":"text/plain","content":"Escolha uma opcao"}}}],
+      "$conditionOutputs": [{"stateId":"{{nextState}}", "typeOfStateId":"variable", "conditions":[{"source":"context","variable":"choice","comparison":"equals","values":["1"]}]}],
+      "$defaultOutput":{"stateId":"end"},
+      "$enteringCustomActions":[{"type":"ExecuteScript","settings":{"function":"run","source":"function run(input) { return input; }", "inputVariables":["input.content"],"outputVariable":"nextState"}}],
+      "$leavingCustomActions":[]
+    },
+    "end": {
+      "id":"end","root":false,"$title":"Fim",
+      "$contentActions":[],"$conditionOutputs":[],
+      "$defaultOutput":{"stateId":"end"},"$enteringCustomActions":[],"$leavingCustomActions":[]
+    }
+  },
+  "globalActions": {"$enteringCustomActions":[],"$leavingCustomActions":[]}
+}
