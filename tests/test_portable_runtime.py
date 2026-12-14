@@ -74,14 +74,17 @@ async def test_draft_stage_and_rollback_are_verified(monkeypatch):
         state['value']=copy.deepcopy(command['resource']);return {'status':'success'}
     monkeypatch.setattr('blip_architect.portable._send',fake_send)
     changed=copy.deepcopy(original);changed['flow']['onboarding']['$title']='v2'
-    receipt=await stage_working_flow({},changed)
+    from blip_architect.portable import _hash
+    conf={'contract_id':'test','builder_bot_id':'demo'}
+    monkeypatch.setenv('BLIP_WRITE_TARGETS','test/demo')
+    receipt=await stage_working_flow(conf,changed,_hash(original),_hash(changed))
     assert receipt['ok'] and receipt['published'] is False
     assert receipt['before_snapshot']==original
-    rollback=await rollback_working_flow({}, {'_server_verified_snapshot':receipt['before_snapshot'],
+    rollback=await rollback_working_flow(conf, {'_server_verified_snapshot':receipt['before_snapshot'],
           '_server_expected_current_sha256':receipt['after_sha256']})
     assert rollback['ok'] and state['value']==original
     with pytest.raises(AnalysisError,match='CONFLICT'):
-        await rollback_working_flow({}, {'_server_verified_snapshot':receipt['before_snapshot'],
+        await rollback_working_flow(conf, {'_server_verified_snapshot':receipt['before_snapshot'],
           '_server_expected_current_sha256':receipt['after_sha256']})
 
 @pytest.mark.asyncio

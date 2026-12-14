@@ -1,0 +1,1 @@
+{"blip-architect":{"url":"http://blip-adapter:8799","secret_env":"NEVE_ADAPTER_ARCHITECT_KEY","safe_operations":["reference/analyze","postman/catalog","api/blueprint","flow/validate","flow/edit","desk/simulate","figma/interpret","figma/generate","commands/read","e2e/connectivity","flow/compile","flow/simulate","graph/index","graph/edit","graph/compare","draft/snapshot"]}}

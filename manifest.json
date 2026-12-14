@@ -3,7 +3,7 @@
   "id": "blip-architect",
   "name": "BLIP Architect",
   "description": "Tenant-scoped BLIP Builder editor, validator, safe command catalog, Desk simulation, Figma evidence mapping and approval-gated draft deployment",
-  "version": "1.2.0",
+  "version": "2.0.0",
   "icon": "puzzle",
   "scopes": [
     "chat",
@@ -76,44 +76,10 @@
       "description": "Armazenada criptografada por instalação; nunca no manifesto ou nos artefatos"
     },
     {
-      "key": "desk_key",
-      "label": "Chave do Desk (opcional)",
-      "kind": "secret",
-      "required": false,
-      "description": "Credencial distinta para operações Desk com escopo apropriado"
-    },
-    {
       "key": "builder_bot_id",
       "label": "Identificador do bot Builder",
       "kind": "string",
       "required": false
-    },
-    {
-      "key": "timezone",
-      "label": "Fuso do atendimento",
-      "kind": "string",
-      "required": false,
-      "default": "America/Sao_Paulo"
-    },
-    {
-      "key": "figma_file_key",
-      "label": "Chave do arquivo Figma",
-      "kind": "string",
-      "required": false
-    },
-    {
-      "key": "figma_mcp_connection_id",
-      "label": "Conexão MCP Figma (opcional)",
-      "kind": "string",
-      "required": false,
-      "description": "Requer broker MCP autorizado no Van Gogh; não confundir com OAuth REST"
-    },
-    {
-      "key": "allow_live_subflow_publish",
-      "label": "Autorizar publicação de subfluxos (futuro)",
-      "kind": "boolean",
-      "required": false,
-      "default": false
     }
   ],
   "capabilities": [
@@ -123,7 +89,8 @@
       "effect": "compute",
       "adapterOperation": "reference/analyze",
       "requiresArtifact": true,
-      "requiresApproval": false
+      "requiresApproval": false,
+      "work": true
     },
     {
       "id": "postman.catalog",
@@ -131,7 +98,8 @@
       "effect": "compute",
       "adapterOperation": "postman/catalog",
       "requiresArtifact": true,
-      "requiresApproval": false
+      "requiresApproval": false,
+      "work": true
     },
     {
       "id": "api.blueprint",
@@ -139,7 +107,11 @@
       "effect": "compute",
       "adapterOperation": "api/blueprint",
       "requiresArtifact": true,
-      "requiresApproval": false
+      "requiresApproval": false,
+      "work": true,
+      "sample": {
+        "request_index": 0
+      }
     },
     {
       "id": "flow.validate",
@@ -147,7 +119,8 @@
       "effect": "compute",
       "adapterOperation": "flow/validate",
       "requiresArtifact": true,
-      "requiresApproval": false
+      "requiresApproval": false,
+      "work": true
     },
     {
       "id": "flow.edit",
@@ -155,7 +128,31 @@
       "effect": "compute",
       "adapterOperation": "flow/edit",
       "requiresArtifact": true,
-      "requiresApproval": false
+      "requiresApproval": false,
+      "work": true,
+      "sample": {
+        "patches": [
+          {
+            "state_id": "{node}",
+            "field": "$title",
+            "value": "Boas-vindas"
+          }
+        ]
+      },
+      "templates": [
+        {
+          "label": "Alterar título",
+          "args": {
+            "patches": [
+              {
+                "state_id": "{node}",
+                "field": "$title",
+                "value": "Boas-vindas"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "id": "desk.simulate",
@@ -163,7 +160,30 @@
       "effect": "compute",
       "adapterOperation": "desk/simulate",
       "requiresArtifact": false,
-      "requiresApproval": false
+      "requiresApproval": false,
+      "work": true,
+      "sample": {
+        "at": "2026-12-14T10:00:00-03:00",
+        "timezone": "America/Sao_Paulo",
+        "queue": "Comercial",
+        "schedule": [
+          {
+            "day": "monday",
+            "start": "09:00",
+            "end": "18:00"
+          }
+        ],
+        "agents": [
+          {
+            "id": "a1",
+            "status": "Online",
+            "teams": [
+              "Comercial"
+            ]
+          }
+        ],
+        "closures": []
+      }
     },
     {
       "id": "figma.interpret",
@@ -171,7 +191,8 @@
       "effect": "compute",
       "adapterOperation": "figma/interpret",
       "requiresArtifact": true,
-      "requiresApproval": false
+      "requiresApproval": false,
+      "work": true
     },
     {
       "id": "figma.generate",
@@ -179,7 +200,44 @@
       "effect": "compute",
       "adapterOperation": "figma/generate",
       "requiresArtifact": true,
-      "requiresApproval": false
+      "requiresApproval": false,
+      "work": true,
+      "sample": {
+        "mapping": {
+          "bots": [
+            {
+              "id": "main",
+              "role": "main",
+              "start": "welcome",
+              "states": [
+                {
+                  "id": "welcome",
+                  "figma_node_id": "1:1",
+                  "transitions": [
+                    {
+                      "to": "fim",
+                      "conditions": [
+                        {
+                          "comparison": "equals",
+                          "values": [
+                            "sair"
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  "fallback": "welcome"
+                },
+                {
+                  "id": "fim",
+                  "figma_node_id": "1:2",
+                  "terminal": true
+                }
+              ]
+            }
+          ]
+        }
+      }
     },
     {
       "id": "commands.read",
@@ -187,15 +245,44 @@
       "effect": "read",
       "adapterOperation": "commands/read",
       "requiresArtifact": false,
-      "requiresApproval": false
+      "requiresApproval": false,
+      "settings": [
+        "contract_id",
+        "builder_bot_id",
+        "bot_key"
+      ],
+      "sample": {
+        "command": {
+          "method": "get",
+          "uri": "/attendance-queues",
+          "to": "postmaster@desk.msging.net"
+        }
+      }
     },
     {
       "id": "commands.write",
-      "label": "Executar comando BLIP mutável",
+      "label": "Registrar evento em Analytics",
       "effect": "external_write",
       "adapterOperation": "commands/write",
       "requiresArtifact": false,
-      "requiresApproval": true
+      "requiresApproval": true,
+      "settings": [
+        "contract_id",
+        "builder_bot_id",
+        "bot_key"
+      ],
+      "sample": {
+        "command": {
+          "method": "set",
+          "uri": "/event-track",
+          "type": "application/vnd.iris.eventTrack+json",
+          "to": "postmaster@analytics.msging.net",
+          "resource": {
+            "category": "homologacao",
+            "action": "teste"
+          }
+        }
+      }
     },
     {
       "id": "publish.stage",
@@ -203,7 +290,19 @@
       "effect": "external_write",
       "adapterOperation": "publish/stage",
       "requiresArtifact": true,
-      "requiresApproval": true
+      "requiresApproval": true,
+      "settings": [
+        "contract_id",
+        "builder_bot_id",
+        "bot_key"
+      ],
+      "snapshot": true,
+      "sample": {
+        "expected_sha256": "hash obtido em e2e.connectivity",
+        "reviewed_sha256": "hash do candidato validado"
+      },
+      "description": "Exige revisão do candidato e hash atual do rascunho. Não publica o bot.",
+      "snapshotRead": "draft/snapshot"
     },
     {
       "id": "publish.rollback",
@@ -211,7 +310,16 @@
       "effect": "external_write",
       "adapterOperation": "publish/rollback",
       "requiresArtifact": false,
-      "requiresApproval": true
+      "requiresApproval": true,
+      "settings": [
+        "contract_id",
+        "builder_bot_id",
+        "bot_key"
+      ],
+      "restoreFrom": "publish.stage",
+      "sample": {
+        "source_receipt_id": "recibo da gravação"
+      }
     },
     {
       "id": "e2e.connectivity",
@@ -219,7 +327,178 @@
       "effect": "read",
       "adapterOperation": "e2e/connectivity",
       "requiresArtifact": false,
-      "requiresApproval": false
+      "requiresApproval": false,
+      "settings": [
+        "contract_id",
+        "builder_bot_id",
+        "bot_key"
+      ]
+    },
+    {
+      "id": "flow.compile",
+      "label": "Compilar solução em artefatos por bot",
+      "effect": "compute",
+      "adapterOperation": "flow/compile",
+      "requiresArtifact": true,
+      "requiresApproval": false,
+      "work": true
+    },
+    {
+      "id": "flow.simulate",
+      "label": "Testar jornada com respostas simuladas",
+      "effect": "compute",
+      "adapterOperation": "flow/simulate",
+      "requiresArtifact": true,
+      "requiresApproval": false,
+      "work": true,
+      "sample": {
+        "inputs": [
+          "sair",
+          "ok"
+        ],
+        "expected_path": [
+          "hello",
+          "goodbye"
+        ],
+        "expected_reason": "terminal"
+      }
+    },
+    {
+      "id": "graph.index",
+      "label": "Explorar blocos e ações",
+      "effect": "compute",
+      "adapterOperation": "graph/index",
+      "requiresArtifact": true,
+      "requiresApproval": false,
+      "view": "graph",
+      "work": true,
+      "sample": {
+        "offset": 0
+      },
+      "description": "Clique no identificador e execute novamente para inspecionar os campos. Acrescente field para baixar o campo integral."
+    },
+    {
+      "id": "graph.edit",
+      "label": "Editar estrutura e conexões",
+      "effect": "compute",
+      "adapterOperation": "graph/edit",
+      "requiresArtifact": true,
+      "requiresApproval": false,
+      "view": "edit",
+      "work": true,
+      "templates": [
+        {
+          "label": "Criar bloco",
+          "args": {
+            "operations": [
+              {
+                "op": "add",
+                "id": "{node}",
+                "state": {
+                  "$title": "Novo bloco"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "label": "Alterar saída padrão",
+          "args": {
+            "operations": [
+              {
+                "op": "default",
+                "id": "{node}",
+                "to": "{target}"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Conectar",
+          "args": {
+            "operations": [
+              {
+                "op": "connect",
+                "id": "{node}",
+                "to": "{target}",
+                "conditions": [
+                  {
+                    "source": "input",
+                    "comparison": "equals",
+                    "values": [
+                      "sim"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "label": "Reconectar",
+          "args": {
+            "operations": [
+              {
+                "op": "reconnect",
+                "id": "{node}",
+                "to": "{target}",
+                "from": "destino anterior",
+                "index": 0
+              }
+            ]
+          }
+        },
+        {
+          "label": "Desconectar",
+          "args": {
+            "operations": [
+              {
+                "op": "disconnect",
+                "id": "{node}",
+                "from": "destino anterior",
+                "index": 0
+              }
+            ]
+          }
+        },
+        {
+          "label": "Remover e redirecionar",
+          "args": {
+            "operations": [
+              {
+                "op": "remove",
+                "id": "{node}",
+                "to": "{target}"
+              }
+            ]
+          }
+        }
+      ],
+      "sample": {
+        "operations": [
+          {
+            "op": "add",
+            "id": "novo"
+          },
+          {
+            "op": "default",
+            "id": "{node}",
+            "to": "novo"
+          }
+        ]
+      }
+    },
+    {
+      "id": "graph.compare",
+      "label": "Comparar versões e impacto",
+      "effect": "compute",
+      "adapterOperation": "graph/compare",
+      "requiresArtifact": true,
+      "requiresApproval": false,
+      "view": "compare",
+      "work": true
     }
-  ]
+  ],
+  "portableVersion": 2,
+  "documentation": "# BLIP Architect 2.0.0\n\nUse este guia com o executor portátil v2. O especialista cria JSON, revisa exports, calcula diferenças e testa jornadas por simulação. Uma instalação representa um cliente e um bot. Mantenha instalações distintas para homologação e produção.\n\n## 1. Atualizar e instalar\n\n1. Sobre a base independente 1.2.0, extraia o diferencial na raiz. Verifique DIFERENCIAL.json. Atualize primeiro o Van Gogh. Mantenha um backup de cada versão e da chave de criptografia.\n2. Confira o conteúdo de registry.example.json. Mescle a entrada em NEVE_PLUGIN_ADAPTERS_JSON no Core, sem substituir as demais. Em NEVE_PLUGIN_KEYS_JSON, defina a referência NEVE_ADAPTER_ARCHITECT_KEY com um segredo exclusivo de pelo menos 32 caracteres. Use o mesmo valor em BLIP_ADAPTER_KEY somente no serviço do plugin. Nunca envie chaves ao modelo.\n3. Descubra a rede privada criada pelo Compose do Van Gogh com `docker network ls --filter label=com.docker.compose.network=vg-plugins`. Defina VG_PLUGIN_NETWORK com o nome exato. No projeto do plugin execute `docker compose -f compose.adapter.yml up -d --build`. No Coolify configure o mesmo arquivo e rede no host do Core. Não exponha a porta 8799 ao público. Mantenha BLIP_WRITE_TARGETS vazio.\n4. Em Plugins, sincronize o repositório do especialista, confirme o SHA, revise o manifesto e publique 2.0.0. Ative Work e, se desejado, Chat. O importador não instala o contêiner. Em Especialistas selecione a release e instale com client_key exclusivo, por exemplo laboratorio-hml. Reinstalar com a mesma chave troca a versão da instalação. Finalize primeiro os trabalhos antigos.\n5. Abra o executor e use **Verificar versão do adaptador**. Confirme 2.0.0. Faça primeiro os testes locais sem credenciais BLIP. Se o painel exigir autorização de escrita para um cálculo, pare e confira safe_operations no Core. O guia da versão atual aparece no Arquivo em Plugins. Arquive a página histórica de versões antigas se ainda estiver visível.\n\n## 2. Criar um fluxo\n\nEnvie como artefato JSON a solução abaixo. Escolha **Compilar solução em artefatos por bot** (flow.compile), deixe os argumentos como objeto vazio e execute. Baixe a saída indicada em outputs. Selecione a saída pelo hash para as próximas operações.\n\n```json\n{\"schema_version\":\"1.0\",\"bots\":[{\"id\":\"main\",\"role\":\"main\",\"start\":\"hello\",\"states\":[\n{\"id\":\"hello\",\"messages\":[\"Digite sair para finalizar.\"],\"transitions\":[{\"to\":\"goodbye\",\"conditions\":[{\"source\":\"input\",\"comparison\":\"equals\",\"values\":[\"sair\"]}]}],\"fallback\":\"hello\"},\n{\"id\":\"goodbye\",\"input\":false,\"messages\":[\"Até logo!\"],\"terminal\":true}\n]}]}\n```\n\nPara múltiplos bots use examples/solution.json. A ordem dos nomes em bots corresponde à ordem de outputs. Configure manualmente o roteador e os destinos entre bots. O compilador aceita mensagens, entrada, transições, fallback, SetVariable, MergeContact, TrackEvent, Redirect, ExecuteScript, ExecuteScriptV2, ExecuteBlipFunction e ProcessHttp dentro do subconjunto validado. Use actions com type, settings e when igual a enter ou leave. Referencie recursos e mantenha segredos fora do JSON.\n\nPara Figma use figma.interpret com a exportação e figma.generate com mapping explícito por figma_node_id. **Carregar exemplo** mostra o contrato. Substitua os IDs, fallback e destinos. Valide texto e interações no canal. Em coleções Postman use postman.catalog e api.blueprint com request_index começando em zero. Confira método, URL, cabeçalhos por recurso e variáveis de resposta. O catálogo não executa chamadas.\n\n## 3. Manter um export existente\n\n1. Guarde o arquivo original fora da plataforma. Remova dados pessoais e segredos. O executor recebe objetos JSON até 20 MiB. A validação de referência aceita até 8 milhões de bytes em JSON compacto e 2 mil estados. Não divida um export ao meio. Separe bots completos se necessário.\n2. Selecione o original e execute reference.analyze e flow.validate. Examine error_count, warning_count e external_functions. A análise lê JavaScript como árvore sintática, confere função de entrada, número de parâmetros e retorno. Um identificador externo exige revisar a função no portal. Ausência de erros não garante execução correta ou aceitação pelo Builder.\n3. Em graph.index inspecione páginas de 40 blocos. Clique no ID e execute novamente para listar nomes, comprimentos e hashes. Para baixar um campo integral use `{\"state_id\":\"hello\",\"field\":\"$enteringCustomActions\"}`. O arquivo gerado é um fragmento para revisão e não deve ser importado como fluxo.\n4. Em flow.edit, altere só o campo desejado. Exemplo de argumentos\n\n```json\n{\"patches\":[{\"state_id\":\"hello\",\"field\":\"$title\",\"value\":\"Boas-vindas\"}]}\n```\n\n5. Em graph.edit preencha identificador e destino. Os botões preparam comandos para criar, remover, conectar, desconectar, redirecionar a saída padrão ou reconectar. Revise a ordem e execute. Para inserir um bloco entre dois estados do exemplo use\n\n```json\n{\"operations\":[\n{\"op\":\"add\",\"id\":\"confirmar\",\"state\":{\"$title\":\"Confirmar saída\"}},\n{\"op\":\"reconnect\",\"id\":\"hello\",\"index\":0,\"from\":\"goodbye\",\"to\":\"confirmar\"},\n{\"op\":\"default\",\"id\":\"confirmar\",\"to\":\"goodbye\"}\n]}\n```\n\nO índice começa em zero. A reconexão verifica o destino anterior. A raiz é protegida. Para desfazer a inserção nesse exemplo use `{\"operations\":[{\"op\":\"remove\",\"id\":\"confirmar\",\"to\":\"goodbye\"}]}`. Destinos dinâmicos dentro de scripts não são reescritos. Os campos de extensão fora da edição são preservados. A serialização pode alterar espaços e ordem das chaves.\n\n6. Em graph.compare mantenha o original selecionado e escolha a saída como versão posterior. Confira blocos adicionados, removidos, campos alterados, destinos e dependências indiretas. O impacto é estimado pelas arestas estáticas. Veja metadata_changed para mudanças no envelope. Execute flow.validate novamente na saída. Para avançar nas páginas de índice ou comparação, prepare a página e execute.\n\n## 4. Testar jornadas\n\nNo artefato inicial da seção 2, execute flow.simulate com `{\"inputs\":[\"sair\"],\"expected_path\":[\"hello\",\"goodbye\"],\"expected_reason\":\"terminal\"}`. Para testar abandono use `{\"inputs\":[],\"expected_path\":[\"hello\"],\"expected_reason\":\"abandoned\"}`. Uma entrada vazia ou nula ocupa uma posição na lista. Teste retorno ao menu, repetição e saída. Um limite de 60 passos interrompe ciclos.\n\nCada ação simulada tem uma chave no formato identificador, fase e índice a partir de zero, separados por dois-pontos. No exemplo abaixo o primeiro ProcessHttp ao entrar em consulta escreve o status e o corpo em variáveis. Substitua os IDs pelos do seu fluxo.\n\n```json\n{\"start\":\"consulta\",\"context\":{\"proximo\":\"sucesso\"},\"inputs\":[\"ok\"],\"mocks\":{\"consulta:enter:0\":{\"status\":200,\"body\":{\"found\":true}}},\"expected_path\":[\"consulta\",\"sucesso\"],\"expected_reason\":\"terminal\"}\n```\n\nRepita com 500 e \"timeout\", alterando o caminho esperado. Para um script que produz variável, use `{\"value\":\"resultado fictício\"}` como resposta. Para uma ação sem variável de saída use `{\"context\":{\"status\":\"ok\"}}`. As condições aceitam input ou context com variable. Um destino como {{proximo}} exige o vínculo no contexto. Uma expressão composta ou ação não suportada requer ensaio manual. Não se executa código enviado pelo cliente.\n\nEm desk.simulate carregue o exemplo e substitua at, timezone, schedule, closures, queue e agents. Valide feriado, turno noturno, horário fechado e lista vazia. Na simulação integrada inclua esse objeto em desk, acrescente address igual ao Redirect e use contact.extras.Team ou Team igual à fila. Teste expected_reason igual a handoff ou no_agents. A simulação não abre tickets.\n\n## 5. Studio Work 2\n\nAtive a mesma versão em Work. Em uma missão nova mencione @blip-architect, selecione o cliente para autorizar fontes aprovadas e escolha o arquivo. Apenas os 13 cálculos são disponibilizados ao modelo. Para uma missão de manutenção use\n\n> @blip-architect Analise o export autorizado, valide scripts e saídas, altere apenas o título de hello para Boas-vindas, compare com a base, simule a saída e informe IDs, hashes e recibos. Não publique.\n\nBaixe as versões na mesma instalação. As saídas ficam no executor e não substituem arquivos do repositório automaticamente. Para orquestração declarativa, substitua o ID do artefato em workflows/generate_and_review.json e use o plano em Especialistas. O exemplo valida a primeira saída. Repita para os demais bots.\n\n## 6. Homologação obrigatória em bot descartável\n\n1. Configure contract_id apenas com o identificador do contrato, builder_bot_id com o identificador simples do bot e bot_key com a chave HTTP específica. Não use a chave de um roteador diferente. Execute e2e.connectivity. Confira o bot e anote draft_sha256. A resposta deve indicar sucesso, repetir o ID do comando e identificar o bot esperado em to. Se o tenant usar outro formato, interrompa a liberação e valide o contrato de resposta.\n2. Faça uma exportação de segurança. Valide o candidato com flow.validate. Anote sha256 do relatório canônico, que pode diferir do hash dos bytes enviados. Confirme as funções externas, os recursos, as APIs e o caminho de atendimento. Não avance com dependências sem revisão.\n3. No adaptador autorize somente o par descartável em BLIP_WRITE_TARGETS, por exemplo contrato-hml/bot-hml. Recrie o serviço. Em publish.stage selecione o candidato e informe expected_sha256 com o hash do rascunho remoto e reviewed_sha256 com o hash canônico do candidato. Confira destino, instalação, release, argumentos e artefato no modal. Digite AUTORIZAR seguido de espaço e do client_key exato. A aprovação expira em dez minutos e vale uma vez.\n4. Guarde receipt_id e after_sha256. Releia por e2e.connectivity. Os hashes precisam coincidir. O Core cifra a versão anterior antes da gravação. Em Recibos e recuperação baixe a cópia. Valide manualmente no Builder as mensagens, variáveis, APIs de teste, horários e tickets do Desk. Stage altera somente o rascunho.\n5. Em publish.rollback informe `{\"source_receipt_id\":\"ID_DO_STAGE\"}` e faça nova aprovação. Confirme pela leitura que o SHA voltou ao valor inicial. Em outro ensaio mude o rascunho no portal antes do rollback e confira a recusa por conflito. Preserve a edição externa e reconcilie manualmente. A conferência por leitura não substitui uma operação atômica no provedor. Evite edições simultâneas por fora do Van Gogh.\n6. Em timeout, retorno indeterminado ou falha de releitura, não repita a escrita. Confira o portal e recupere a cópia do recibo. Se a configuração ou release mudou, a restauração automática fica bloqueada. Desabilite BLIP_WRITE_TARGETS ao terminar e registre evidências sem chaves ou informações pessoais.\n\ncommands.read usa GET de comandos para destinatários permitidos. commands.write só admite SET de /event-track em Analytics, com autorização. Nunca use dados reais no teste. A publicação do fluxo principal permanece manual. A liberação de produção depende dos ensaios desta seção no tenant e da política de retenção da organização.\n\n### Ensaio assistido opcional\n\nPara um teste imediato de gravação e restauração, em estação confiável execute `python homologar.py --origin https://SEU-VAN-GOGH --installation UUID --artifact UUID --client laboratorio-hml --bot contrato-hml/bot-hml`. Use apenas uma sessão temporária da sua própria conta no prompt oculto e encerre a sessão ao final. A ferramenta confere o destino, pede confirmação da natureza descartável do bot e solicita duas aprovações separadas. Ela não executa a conversa no canal. Interrupção após a primeira aprovação pode deixar o candidato no rascunho. Guarde o recibo e use o procedimento manual de recuperação.\n"
 }

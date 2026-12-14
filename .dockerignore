@@ -1,6 +1,4 @@
-.git
-__pycache__
-.pytest_cache
-*.pyc
-tests
-examples
+*
+!pyproject.toml
+!blip_architect/
+!blip_architect/*.py

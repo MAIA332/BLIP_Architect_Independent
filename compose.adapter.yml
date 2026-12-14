@@ -1,0 +1,24 @@
+services:
+  blip-adapter:
+    build: .
+    restart: unless-stopped
+    environment:
+      BLIP_ADAPTER_KEY: ${BLIP_ADAPTER_KEY:?}
+      BLIP_WRITE_TARGETS: ${BLIP_WRITE_TARGETS:-}
+    networks: [plugins]
+    read_only: true
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=32m"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 768m
+    cpus: 2.0
+    pids_limit: 80
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request,json; assert json.load(urllib.request.urlopen('http://127.0.0.1:8799/health',timeout=3))['version']=='2.0.0'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+networks:
+  plugins:
+    external: true
+    name: ${VG_PLUGIN_NETWORK:?}

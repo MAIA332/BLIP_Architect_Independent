@@ -10,27 +10,37 @@
     },
     {
       "id": "compile",
-      "kind": "adapter.blip.compile",
+      "kind": "plugin.operation",
       "depends_on": [
         "retrieve"
       ],
       "input": {
-        "document": {
-          "schema_version": "1.0",
-          "bots": []
-        }
+        "operation_id": "flow.compile",
+        "artifact_id": "SUBSTITUA_PELO_ID_DO_IR"
+      }
+    },
+    {
+      "id": "validate",
+      "kind": "plugin.operation",
+      "depends_on": [
+        "compile"
+      ],
+      "input": {
+        "operation_id": "flow.validate",
+        "output_from": "compile",
+        "output_index": 0
       }
     },
     {
       "id": "review",
       "kind": "mars.handoff",
       "depends_on": [
-        "compile"
+        "validate"
       ],
       "input": {
         "instructions": "Revisão humana dos resultados estáticos"
       }
     }
   ],
-  "note": "Substitua o documento de compilação pelo IR validado; este é apenas um workflow declarativo"
+  "note": "Substitua o ID da solução. Repita a etapa de validação para cada índice de bot."
 }
