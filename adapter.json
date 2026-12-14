@@ -1,0 +1,5 @@
+{
+  "entry": "blip_architect.server:app",
+  "auth": "BLIP_ADAPTER_KEY",
+  "target_env": "BLIP_WRITE_TARGETS"
+}

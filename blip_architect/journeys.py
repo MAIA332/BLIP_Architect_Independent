@@ -1,6 +1,7 @@
 """Static syntax and contract checks, deterministic fixture-driven journeys."""
 
 import re
+import json
 import regex
 import tree_sitter_javascript
 from tree_sitter import Language, Parser
@@ -126,13 +127,34 @@ def journey(doc, args):
     events = []
     user = None
 
+    counters = {}
+
+    def lookup(key):
+        if key in ctx or "@" not in key:
+            return ctx.get(key)
+        root, prop = key.split("@", 1)
+        value = ctx.get(root)
+        if isinstance(value, str):
+            try:
+                value = json.loads(value)
+            except ValueError:
+                return None
+        for part in prop.split("."):
+            if not isinstance(value, dict):
+                return None
+            value = value.get(part)
+        return value
+
+    def as_text(value):
+        return str(value).lower() if isinstance(value, bool) else str(value)
+
     def resolve(x):
         if not isinstance(x, str):
             return x
         m = re.fullmatch(r"\{\{\s*([^{}]+?)\s*\}\}", x)
         if m:
-            check(m[1] in ctx, "BINDING_MISSING")
-            return ctx[m[1]]
+            check(lookup(m[1]) is not None, "BINDING_MISSING")
+            return lookup(m[1])
         check("{{" not in x, "COMPOSITE_BINDING_UNSUPPORTED")
         return x
 
@@ -142,7 +164,7 @@ def journey(doc, args):
             name in _ALLOWED_COMPARE and c["source"] in ("input", "context"),
             "CONDITION_UNSUPPORTED",
         )
-        x = user if c["source"] == "input" else ctx.get(c["variable"])
+        x = user if c["source"] == "input" else lookup(c["variable"])
         if name in ("exists", "notExists"):
             return (x is not None and bool(str(x).strip())) == (name == "exists")
         values = [resolve(v) for v in c["values"]]
@@ -150,9 +172,9 @@ def journey(doc, args):
         if x is None:
             return False
         if name == "notEquals":
-            return all(str(x) != str(y) for y in values)
+            return all(as_text(x) != as_text(y) for y in values)
         for y in values:
-            if name == "equals" and str(x) == str(y):
+            if name == "equals" and as_text(x) == as_text(y):
                 return True
             if name == "contains" and str(y) in str(x):
                 return True
@@ -202,12 +224,18 @@ def journey(doc, args):
 
     for step in range(60):
         check(current in flow, "DYNAMIC_DESTINATION_INVALID")
+        if trace:
+            ctx["state.previous.id"] = trace[-1]
+        ctx["state.id"] = current
         trace.append(current)
+        if current == args.get("stop_at"):
+            return finish("checkpoint")
         state = flow[current]
         check(not state.get("$localCustomActions"), "LOCAL_ACTIONS_REQUIRE_REVIEW")
         check(
             all(
-                not item.get("action") or item["action"].get("type") == "SendMessage"
+                not item.get("action")
+                or item["action"].get("type") in ("SendMessage", "SendRawMessage")
                 for item in state.get("$contentActions", [])
             ),
             "CONTENT_ACTION_UNSUPPORTED",
@@ -219,6 +247,7 @@ def journey(doc, args):
             ):
                 try:
                     user = next(inputs)
+                    ctx["input.content"] = user
                 except StopIteration:
                     return finish("abandoned")
             for i, a in enumerate(state.get(field, [])):
@@ -229,8 +258,18 @@ def journey(doc, args):
                 if kind in SCRIPT | {"ProcessHttp", "ForwardToAgent", "ProcessCommand"}:
                     check(key in mocks, "MOCK_REQUIRED")
                     mock = mocks[key]
+                    if isinstance(mock, list):
+                        pos = counters.get(key, 0)
+                        check(pos < len(mock), "MOCK_EXHAUSTED")
+                        counters[key] = pos + 1
+                        mock = mock[pos]
                     if kind == "ProcessHttp":
                         status = mock["status"]
+                        check(
+                            status == "timeout"
+                            or (str(status).isdigit() and 100 <= int(status) <= 599),
+                            "MOCK_STATUS",
+                        )
                         events.append(dict(action=key, status=status))
                         if s.get("responseStatusVariable"):
                             ctx[s["responseStatusVariable"]] = status

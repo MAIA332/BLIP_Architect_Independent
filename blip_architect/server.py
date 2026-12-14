@@ -22,7 +22,7 @@ from .portable import dispatch
 
 app = FastAPI(
     title="BLIP Architect Adapter",
-    version="2.0.0",
+    version="2.1.0",
     docs_url=None,
     redoc_url=None,
     openapi_url=None,
@@ -52,7 +52,7 @@ def _fail(exc):
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "adapter": "blip-architect", "version": "2.0.0"}
+    return {"status": "ok", "adapter": "blip-architect", "version": "2.1.0"}
 
 
 @app.post("/v1/compile")
@@ -77,6 +77,7 @@ async def compile_api(body: Document, authorization: str | None = Header(None)):
         KeyError,
         TypeError,
         StopIteration,
+        OverflowError,
         RecursionError,
     ) as exc:
         raise HTTPException(422, "BLIP_INVALID_INPUT") from exc
@@ -96,6 +97,7 @@ async def validate_api(body: Document, authorization: str | None = Header(None))
         KeyError,
         TypeError,
         StopIteration,
+        OverflowError,
         RecursionError,
     ) as exc:
         raise HTTPException(422, "BLIP_INVALID_INPUT") from exc
@@ -115,6 +117,7 @@ async def simulate_api(body: Simulate, authorization: str | None = Header(None))
         KeyError,
         TypeError,
         StopIteration,
+        OverflowError,
         RecursionError,
     ) as exc:
         raise HTTPException(422, "BLIP_INVALID_INPUT") from exc
@@ -146,6 +149,7 @@ async def reference_analyze_api(
         KeyError,
         TypeError,
         StopIteration,
+        OverflowError,
         RecursionError,
     ) as exc:
         raise HTTPException(422, "BLIP_INVALID_INPUT") from exc
@@ -166,6 +170,7 @@ async def postman_catalog_api(body: Document, authorization: str | None = Header
         KeyError,
         TypeError,
         StopIteration,
+        OverflowError,
         RecursionError,
     ) as exc:
         raise HTTPException(422, "BLIP_INVALID_INPUT") from exc
@@ -196,6 +201,7 @@ async def portable_execute(
         KeyError,
         TypeError,
         StopIteration,
+        OverflowError,
         RecursionError,
     ) as exc:
         raise HTTPException(422, "BLIP_INVALID_INPUT") from exc

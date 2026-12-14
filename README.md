@@ -1,15 +1,28 @@
-# BLIP Architect 2.0.0
+# BLIP Architect 2.1.0
 
-Plugin independente para o protocolo portátil v2 do Van Gogh. Inclui 18 operações, das quais 13 são cálculos habilitados no Work 2. A implantação do adaptador é separada da publicação do manifesto. A gravação remota vem desativada.
+Especialista independente do Van Gogh para Builder, WhatsApp, APIs e Desk. Compatível com o protocolo portátil v2, manifesto 1.0 e API mínima 1.1. São 26 capacidades, das quais 21 de cálculo no Work 2.
 
-Consulte [o guia de instalação, uso e homologação](docs/GUIA.md). Os relatórios de versões anteriores são históricos. O guia atual é incorporado ao manifesto com `python sync_guide.py`. A referência para o operador fica em registry.example.json.
+## Atualização
 
-Execute em ambiente Python 3.12 isolado
+Extraia o pacote. Copie o conteúdo da pasta BLIP_Architect_Independent para a raiz do repositório independente, mantendo manifest.json, adapter.json e pyproject.toml na raiz. Remova a listagem antiga DIFERENCIAL.json caso ainda esteja versionada. Preserve a pasta .git do seu repositório. Envie à main e sincronize a origem em Plugins. O Van Gogh com adapter-manager instala o adaptador automaticamente. Nenhum serviço adicional no Coolify é necessário.
 
-```bash
+Publique a release, atualize as ativações e instale a versão no cliente desejado. Verifique a saúde e comece pelos cálculos. O hash da versão nova requer revisão antes de permitir rede e configuração de destinos de escrita. Nunca aprove um hash sem revisar o código. A publicação do fluxo no Builder continua manual.
+
+## Documentação
+
+- [Guia de instalação e operação](docs/GUIA.md)
+- [Contratos e exemplos das novas operações](docs/ESPECIALISTA.md)
+- [Verificação local e limites](docs/VALIDACAO.md)
+- [Menu sintético](examples/menu.json)
+
+O diretório docs/history e os guias identificados com versões antigas são históricos. Dockerfile, compose.adapter.yml e registry.example.json atendem ao modo externo legado.
+
+Em Python 3.12 com Node.js 20 ou posterior para os testes de texto sintético
+
+```sh
 python -m pip install '.[server,tests]'
 python -m pytest -q
 python sync_guide.py --check
 ```
 
-A simulação usa dados fictícios. Nenhum teste automático do pacote envia comandos a um bot real.
+O adaptador gerenciado não chama Node.js e não executa JavaScript importado. Os testes Node deste pacote usam modelos sintéticos locais. A ferramenta homologar.py pode gravar no rascunho de um bot de teste com aprovação. Leia o guia antes de usá-la.

@@ -1,0 +1,9 @@
+{
+  "schema_version":"1.0",
+  "steps":[
+    {"id":"map","kind":"plugin.operation","input":{"operation_id":"specialist.index","artifact_id":"ID_DO_EXPORT"}},
+    {"id":"audit","kind":"plugin.operation","depends_on":["map"],"input":{"operation_id":"specialist.audit","artifact_id":"ID_DO_EXPORT"}},
+    {"id":"compare","kind":"plugin.operation","depends_on":["audit"],"input":{"operation_id":"specialist.diff","artifact_id":"ID_DO_EXPORT","args":{"comparison_artifact_id":"ID_DO_CANDIDATO"}}},
+    {"id":"review","kind":"mars.handoff","depends_on":["compare"],"input":{"instructions":"Conferir diferenças, destinos dinâmicos, consentimento, requisitos e testes. Não publicar."}}
+  ]
+}

@@ -14,4 +14,4 @@ def test_reference_endpoints_require_bearer(monkeypatch):
     assert client.post('/v1/reference/analyze',json=data).status_code==401
     assert client.post('/v1/reference/analyze',json=data,headers={'Authorization':'Bearer '+('A'*36)}).status_code==200
     assert client.post('/v1/postman/catalog',json=data,headers={'Authorization':'Bearer '+('A'*36)}).status_code==422
-    assert client.get('/health').json()['version']=='2.0.0'
+    assert client.get('/health').json()['version']=='2.1.0'

@@ -1,1 +1,1 @@
-Gather the intended journey, connected APIs, required fallback and manual platform setup.
+Considere o pedido atual, o artefato selecionado e as referências autorizadas da instalação. Preserve o idioma do solicitante. Informe o resultado, a versão, o escopo efetivo, as evidências dos testes e eventuais decisões que precisem de revisão.

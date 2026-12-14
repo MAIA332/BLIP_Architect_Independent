@@ -99,7 +99,7 @@ def faithful_edit(document: dict, patches: list[dict] | None = None) -> dict:
     }
 
 
-def validate_layout(document: dict) -> dict:
+def validate_layout(document: dict, *, include_specialist=True) -> dict:
     flow = _as_flow(document)
     audit = analyze_builder_reference(document)
     validation = validate_builder(document)
@@ -119,6 +119,11 @@ def validate_layout(document: dict) -> dict:
     from .journeys import audit as inspect
 
     scripts = inspect(flow, errors, validation["warnings"])
+    from .specialist import findings
+
+    for item in findings(document) if include_specialist else []:
+        bucket = errors if item["severity"] == "error" else validation["warnings"]
+        bucket.append(item["code"] + ":" + item["state"] + ":" + item["path"])
     return {
         "external_functions": sum(
             w.startswith("EXTERNAL_FUNCTION_REVIEW:") for w in validation["warnings"]
@@ -389,6 +394,10 @@ async def stage_working_flow(
     before = await _bucket_get(conf)
     if _hash(before) != expected:
         raise AnalysisError("BLIP_STAGE_CONFLICT")
+    from .specialist import findings
+
+    if any(item["severity"] == "error" for item in findings(document, before, True)):
+        raise AnalysisError("BLIP_STAGE_REVIEW_BLOCKED")
     command = {
         "method": "set",
         "uri": "/buckets/blip_portal:builder_working_flow",
@@ -478,6 +487,12 @@ async def dispatch(
     from .journeys import journey
     from .builder import compile_solution
 
+    from .specialist import OPERATIONS
+
+    if operation in OPERATIONS:
+        if operation == "specialist/diff" and not args.get("_server_comparison"):
+            raise AnalysisError("BLIP_COMPARISON_REQUIRED")
+        return OPERATIONS[operation](doc, args)
     if operation == "graph/index":
         return graph.index(doc, args)
     if operation == "graph/edit":
