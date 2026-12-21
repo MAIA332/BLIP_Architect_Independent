@@ -1,10 +1,10 @@
-# BLIP Architect 2.1.2
+# BLIP Architect 2.1.3
 
 Especialista independente do Van Gogh para Builder, WhatsApp, APIs e Desk. Compatível com o protocolo portátil v2, manifesto 1.0 e API mínima 1.1. São 26 capacidades, das quais 21 de cálculo no Work 2.
 
 ## Atualização
 
-Extraia o pacote. Copie o conteúdo da pasta BLIP_Architect_Independent para a raiz do repositório independente, mantendo manifest.json, adapter.json e pyproject.toml na raiz. Remova a listagem antiga DIFERENCIAL.json caso ainda esteja versionada. Preserve a pasta .git do seu repositório. Envie à main e sincronize a origem em Plugins. O Van Gogh com adapter-manager instala o adaptador automaticamente. Nenhum serviço adicional no Coolify é necessário.
+Aplique o diferencial sobre 2.1.2 na raiz do repositório independente, ao lado de manifest.json. Veja [o roteiro REST](docs/CASO-FIGMA-REST.md). Preserve a pasta .git do seu repositório. Envie à main e sincronize a origem em Plugins. O Van Gogh com adapter-manager instala o adaptador automaticamente. Nenhum serviço adicional no Coolify é necessário.
 
 Publique a release, atualize as ativações e instale a versão no cliente desejado. Verifique a saúde e comece pelos cálculos. O hash da versão nova requer revisão antes de permitir rede e configuração de destinos de escrita. Nunca aprove um hash sem revisar o código. A publicação do fluxo no Builder continua manual.
 

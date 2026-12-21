@@ -1,4 +1,4 @@
-# BLIP Architect 2.1.2 • evidências e limites
+# BLIP Architect 2.1.3 • evidências e limites
 
 A versão 2.1.0 já possuía compilador, controle de escopo, verificação de propriedades, simulação por mocks e contratos de API. A revisão do perfil alper verificava individualmente chamadas existentes, mas não provava que todos os nove estados necessários estavam presentes ou que os dois caminhos de consulta seguiam o contrato do caso. O perfil separado alper-renovacao-hml faz essa comparação sem impor regras de um cliente a outros bots.
 

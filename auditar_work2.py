@@ -30,15 +30,35 @@ def verify(rows):
     ] + ["flow.simulate"] * 3
     paths = {("menu", "sales"), ("menu", "support"), ("menu", "invalid", "support")}
     calls = []
+    source_event = None
     for row in rows:
         data = row.get("data") or {}
+        if data.get("tool") == "plugin.source":
+            require(
+                not calls
+                and source_event is None
+                and data.get("outcome") == "observed",
+                "Fonte ausente, repetida ou recusada",
+            )
+            source_event = data.get("plugin_receipt") or {}
+            require(
+                source_event.get("provider") == "figma_rest"
+                and source_event.get("host") == "api.figma.com"
+                and source_event.get("ok") is True
+                and source_event.get("artifact_id")
+                and source_event.get("node_id")
+                and re.fullmatch("[a-f0-9]{64}", source_event.get("sha256", "")),
+                "Seleção REST inválida",
+            )
         if (
             row.get("kind") == "tool"
             and data.get("tool") == "plugin.call"
             and data.get("outcome") != "planned"
         ):
             calls.append(data)
-    require(len(calls) == len(steps), "Esperadas sete chamadas concluídas no piloto")
+    if source_event:
+        steps = ["figma.generate"] + steps[3:]
+    require(len(calls) == len(steps), "Quantidade de operações diferente do piloto")
     release = None
     for i, (event, expected) in enumerate(zip(calls, steps)):
         proof = event.get("plugin_receipt") or {}
@@ -48,7 +68,7 @@ def verify(rows):
             release
             and proof.get("release_id") == release
             and proof.get("plugin") == "blip-architect"
-            and proof.get("version") == "2.1.2",
+            and proof.get("version") in ("2.1.2", "2.1.3"),
             "Release incorreta ou alterada",
         )
         require(
@@ -64,6 +84,16 @@ def verify(rows):
             ),
             "Hashes ausentes",
         )
+        if source_event:
+            require(
+                proof.get("release_id") == source_event.get("release_id")
+                and proof.get("plugin") == source_event.get("plugin")
+                and proof.get("version") == source_event.get("version")
+                and proof.get("source_sha256") == source_event["sha256"]
+                and proof.get("source_artifact_id") == source_event["artifact_id"],
+                "A fonte REST não corresponde à operação",
+            )
+            i += 2
         if i < 2:
             require(
                 proof.get("kind") == "mcp"
@@ -78,10 +108,16 @@ def verify(rows):
             "Recibo de operação ausente",
         )
         if i == 2:
-            require(
-                args.get("source_sha256") == source and not args.get("artifact_id"),
-                "Origem do design não comprovada",
-            )
+            if source_event:
+                require(
+                    proof.get("input_artifact_id") == source_event["artifact_id"],
+                    "O gerador não recebeu a seleção REST",
+                )
+            else:
+                require(
+                    args.get("source_sha256") == source and not args.get("artifact_id"),
+                    "Origem do design não comprovada",
+                )
             outputs = proof.get("outputs", [])
             require(
                 len(outputs) == 1

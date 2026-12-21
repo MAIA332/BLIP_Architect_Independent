@@ -17,6 +17,8 @@ def collect_nodes(file: dict) -> dict:
         node = stack.pop()
         if not isinstance(node, dict):
             continue
+        if node.get("visible") is False:
+            continue
         key = node.get("id")
         if isinstance(key, str) and len(key) < 150:
             if key in result:
@@ -58,6 +60,8 @@ def generate_from_figma(file: dict, mapping: dict) -> dict:
             to_scan = [node]
             while to_scan:
                 child = to_scan.pop()
+                if child.get("visible") is False:
+                    continue
                 if child.get("type") == "TEXT" and isinstance(
                     child.get("characters"), str
                 ):
@@ -94,6 +98,7 @@ def generate_from_figma(file: dict, mapping: dict) -> dict:
                     "title": node.get("name", item["id"]),
                     "messages": labels,
                     "terminal": item.get("terminal", False),
+                    "input": not item.get("terminal", False),
                     "transitions": item.get("transitions", []),
                     **({"fallback": item["fallback"]} if item.get("fallback") else {}),
                 }

@@ -22,7 +22,7 @@ from .portable import dispatch
 
 app = FastAPI(
     title="BLIP Architect Adapter",
-    version="2.1.2",
+    version="2.1.3",
     docs_url=None,
     redoc_url=None,
     openapi_url=None,
@@ -52,7 +52,7 @@ def _fail(exc):
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "adapter": "blip-architect", "version": "2.1.2"}
+    return {"status": "ok", "adapter": "blip-architect", "version": "2.1.3"}
 
 
 @app.post("/v1/compile")
