@@ -1,6 +1,6 @@
-## Piloto REST com BLIP Architect 2.1.3
+## Piloto REST com BLIP Architect 2.2.0
 
-Use este roteiro enquanto o registro MCP estiver indisponível. Aplique o diferencial do Van Gogh antes do plugin. Sobre a versão 2.1.2, copie os arquivos do plugin para a raiz do repositório independente. Sincronize a origem com preservação de ferramentas locais, publique e ative 2.1.3 para Work. Instale essa versão no cliente de homologação. O adapter-manager cuida da instalação.
+Use este roteiro enquanto o registro MCP estiver indisponível. Aplique o diferencial do Van Gogh antes do plugin. Sobre a versão 2.1.3, copie os arquivos do plugin para a raiz do repositório independente. Sincronize a origem com preservação de ferramentas locais, publique e ative 2.2.0 para Work. Instale essa versão no cliente de homologação. O adapter-manager cuida da instalação.
 
 1. Em Plugins → BLIP Architect → Ferramentas → MCP → Figma REST, selecione a instalação. Conecte uma conta com acesso de leitura ao arquivo por token pessoal com file_content:read ou pelo OAuth REST configurado pelo administrador.
 2. No Figma, crie um frame com quatro grupos visíveis. Em menu escreva “Como podemos ajudar? 1. Comercial 2. Suporte”. Em sales escreva “Conheça nossos planos.” Em support, “Consulte a central de ajuda.” Em invalid, “Opção inválida. Digite 1 ou 2.” Indique as ligações descritas no pedido. Copie o link da seleção do frame inteiro.

@@ -11,6 +11,91 @@ def require(ok, message):
         raise ValueError(message)
 
 
+def verify_integral(header, events):
+    import hashlib
+
+    def digest(value):
+        return hashlib.sha256(
+            json.dumps(
+                value,
+                ensure_ascii=False,
+                sort_keys=True,
+                separators=(",", ":"),
+                allow_nan=False,
+            ).encode()
+        ).hexdigest()
+
+    source = None
+    maps = {}
+    results = []
+    for e in events:
+        d = e.get("data") or {}
+        if d.get("outcome") != "observed":
+            continue
+        proof = d.get("plugin_receipt") or {}
+        if d.get("tool") == "plugin.source" and proof.get("artifact_id"):
+            require(
+                not source
+                and proof.get("ok")
+                and proof.get("file_version")
+                and proof.get("parts")
+                and proof.get("host") == "api.figma.com"
+                and proof.get("provider") == "figma_rest"
+                and proof.get("plugin") == "blip-architect"
+                and proof.get("version") == "2.2.0"
+                and re.fullmatch("[a-f0-9]{64}", proof.get("sha256", "")),
+                "Origem integral inválida",
+            )
+            source = proof
+        if d.get("tool") == "plugin.mapping":
+            require(
+                source
+                and d.get("source_sha256") == source["sha256"]
+                and d.get("artifact_id") == source["artifact_id"]
+                and d.get("mapping_sha256") == digest(d["mapping"]),
+                "Mapa sem integridade",
+            )
+            maps[d["receipt_id"]] = d
+        if (
+            d.get("tool") == "plugin.call"
+            and proof.get("tool_id") == "figma.generate"
+            and proof.get("outputs")
+        ):
+            item = maps.get(proof.get("receipt_id"))
+            require(
+                item
+                and proof.get("ok")
+                and proof.get("mapping_sha256") == item["mapping_sha256"]
+                and proof.get("source_sha256") == source["sha256"]
+                and proof.get("input_artifact_id") == source["artifact_id"]
+                and all(
+                    proof.get(k) == source[k]
+                    for k in ("release_id", "plugin", "version")
+                )
+                and item["outputs"] == proof["outputs"]
+                and all(
+                    o["id"] and re.fullmatch("[a-f0-9]{64}", o["sha256"])
+                    for o in item["outputs"]
+                ),
+                "Saída desvinculada",
+            )
+            m = item["mapping"]
+            stats = m["metrics"]
+            require(
+                stats == proof.get("metrics")
+                and stats["compiled"] == len(m["states"]) > 0
+                and not m["issues"]
+                and stats["journeys"] == stats["passed"] == len(m["checks"]) > 0
+                and all(t["ok"] for t in m["checks"]),
+                "Contagem, pendências ou jornadas inválidas",
+            )
+            results.append(dict(indicadores=stats, saidas=item["outputs"]))
+    require(results, "Nenhuma geração integral verificada")
+    return dict(
+        missao=header["run_id"], versao=source["file_version"], geracoes=results
+    )
+
+
 def verify(rows):
     header = next(rows, {})
     require(
@@ -22,6 +107,9 @@ def verify(rows):
         and re.fullmatch("[a-f0-9]{64}", header.get("verified_sha256") or ""),
         "Snapshot sem verificação final",
     )
+    rows = list(rows)
+    if any((r.get("data") or {}).get("tool") == "plugin.mapping" for r in rows):
+        return verify_integral(header, rows)
     steps = [
         "figma_metadata",
         "figma_design_context",
@@ -68,7 +156,7 @@ def verify(rows):
             release
             and proof.get("release_id") == release
             and proof.get("plugin") == "blip-architect"
-            and proof.get("version") in ("2.1.2", "2.1.3"),
+            and proof.get("version") in ("2.1.2", "2.1.3", "2.2.0"),
             "Release incorreta ou alterada",
         )
         require(

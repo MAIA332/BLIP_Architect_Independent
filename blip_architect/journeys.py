@@ -284,15 +284,15 @@ def journey(doc, args):
                 elif kind == "MergeContact":
                     for k, v in s.get("extras", {}).items():
                         ctx["contact.extras." + k] = resolve(v)
-                elif kind == "Redirect":
+                elif kind in ("Redirect","ForwardToAgent"):
                     desk = args.get("desk")
                     if not desk:
-                        return finish("redirect")
+                        return finish("redirect" if kind=="Redirect" else "handoff_pending")
                     team = ctx.get("contact.extras.Team", ctx.get("Team"))
                     check(
                         team
                         and team == desk.get("queue")
-                        and resolve(s.get("address")) == desk.get("address")
+                        and (kind=="ForwardToAgent" or resolve(s.get("address")) == desk.get("address"))
                         and desk.get("address"),
                         "HANDOFF_MISMATCH",
                     )

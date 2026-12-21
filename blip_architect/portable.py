@@ -546,6 +546,9 @@ async def dispatch(
     if operation == "figma/interpret":
         return figma_to_blueprint(doc)
     if operation == "figma/generate":
+        if args.get("pipeline"):
+            from .design_pipeline import run
+            return run(doc,args)
         result = generate_from_figma(doc, args.get("mapping", {}))
         flows = result.pop("generated")["flows"]
         return {**result, **exports(flows)}

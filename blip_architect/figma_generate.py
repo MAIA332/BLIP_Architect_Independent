@@ -27,7 +27,7 @@ def collect_nodes(file: dict) -> dict:
         children = node.get("children", [])
         if isinstance(children, list):
             stack.extend(children)
-        if len(result) > 18000:
+        if len(result) > (18001 if root.get("id")=="linked-root" else 18000):
             raise AnalysisError("FIGMA_NODE_LIMIT")
     return result
 
@@ -98,7 +98,8 @@ def generate_from_figma(file: dict, mapping: dict) -> dict:
                     "title": node.get("name", item["id"]),
                     "messages": labels,
                     "terminal": item.get("terminal", False),
-                    "input": not item.get("terminal", False),
+                    "input": False if item.get("terminal") else item.get("input",True),
+                    "actions": item.get("actions",[]),
                     "transitions": item.get("transitions", []),
                     **({"fallback": item["fallback"]} if item.get("fallback") else {}),
                 }

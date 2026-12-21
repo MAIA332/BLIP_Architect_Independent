@@ -35,6 +35,7 @@ _ALLOWED_COMPARE = {
     "lessThan",
 }
 _CUSTOM = {
+    "ForwardToAgent",
     "SetVariable",
     "TrackEvent",
     "Redirect",

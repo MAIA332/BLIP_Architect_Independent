@@ -1,4 +1,4 @@
-# BLIP Architect 2.1.3
+# BLIP Architect 2.2.0
 
 Use este guia com o executor portátil v2. O especialista cria JSON, revisa exports, calcula diferenças e testa jornadas por simulação. Uma instalação representa um cliente e um bot. Mantenha instalações distintas para homologação e produção.
 
@@ -7,8 +7,67 @@ Use este guia com o executor portátil v2. O especialista cria JSON, revisa expo
 1. Guarde a versão anterior do plugin, o export do bot e os trabalhos locais. Copie o conteúdo da pasta do pacote para a raiz do repositório independente na main. Mantenha manifest.json, adapter.json e pyproject.toml nessa raiz.
 2. No Van Gogh com adapter-manager ativo, sincronize a origem pelo Studio e confira o commit. O host prepara a versão e resolve as dependências. Não é necessário cadastrar um serviço adicional no Coolify.
 3. Publique a release e atualize a ativação de Work ou Chat. Instale a versão para cada cliente escolhido. A sincronização modifica o rascunho e não migra instalações automaticamente.
-4. Verifique a saúde da versão 2.1.3 e valide examples/builder-reference.json. Os cálculos funcionam sem rede. Para acesso remoto, solicite a revisão do digest desta versão e restrinja os destinos de escrita por instalação. A aprovação do pacote anterior não é transferida.
+4. Verifique a saúde da versão 2.2.0 e valide examples/builder-reference.json. Os cálculos funcionam sem rede. Para acesso remoto, solicite a revisão do digest desta versão e restrinja os destinos de escrita por instalação. A aprovação do pacote anterior não é transferida.
 5. Para retorno, vincule a instalação anterior compatível. No Work, se necessário, publique a correção com uma versão nova e atualize a ativação. Restaure o rascunho BLIP separadamente por recibo. O modo externo legado tem exemplos em compose.adapter.yml e registry.example.json.
+
+## Criar um fluxo do zero com um arquivo ou várias páginas
+
+A versão 2.2.0 mantém a geração por mapeamento explícito de 2.1.3 e acrescenta planejamento e compilação integral na capacidade figma.generate. A lógica de estados, bots, JavaScript, Desk e integrações está neste plugin.
+
+### Preparação
+
+1. Atualize o host e a migração de tarefas de fonte. Sobre a raiz do plugin 2.1.3, aplique o diferencial e publique o commit no repositório independente. Sincronize a origem preservando as ferramentas locais. Atualize o catálogo Postman antes de publicar a versão. Confira a instalação automática do adaptador e das dependências, publique 2.2.0, ative Work e instale a versão no cliente. A nova release permite até 96 chamadas de ferramentas por missão. Acesso externo do adaptador continua separado e precisa de revisão para o novo código quando aplicável.
+2. Conecte o Figma REST nessa instalação. Em Workspaces → GitHub Apps, confira o acesso de criação. Crie um projeto Outro → Somente JSON. Abra o snapshot, desative Autônomo para o piloto, escolha a instalação, Artefato autorizado em Nenhum e REST integral. Selecione a opção com visão para analisar setas em imagens. A leitura com visão depende de modelo visual disponível.
+3. No editor do Figma copie o link da página ou use Copy link to selection no frame. Para todo o arquivo remova a consulta após ? da URL de design. Verifique o escopo e a autorização para ler todas as páginas. Use um arquivo por missão.
+4. Substitua a URL fictícia no pedido e envie.
+
+~~~text
+@blip-architect
+Crie o fluxo de homologação do zero para o design
+https://www.figma.com/design/Abc123456/Atendimento
+Use todas as partes autorizadas. Execute figma.generate em plan e em build com include_catalog e include_memory. Confira cada direção, condição, texto e vínculo. Use notas e fragmentos por parte para decisões confirmadas. Pare e informe IDs se faltarem regras. Não invente entradas, URLs, filas ou credenciais.
+Valide os bots e simule caminhos principais, inválidos e exceções com resultados esperados. Para integrações use mocks explícitos. Substitua data.json pela saída principal e grave os demais bots em arquivos JSON separados. Confira os hashes com work2 verify-outputs. Apresente o mapa, a cobertura textual e as pendências do Beholder. Não publique no Builder nem execute operações de produção.
+~~~
+
+### Como preparar o desenho
+
+Prefira um frame por estado. Identifique Início, Menu e Fim nos nomes. Use textos editáveis, conectores com direção e rótulos de decisão claros. O plugin percorre a hierarquia, tenta agrupar falas nos estados e reconhece variáveis entre chaves duplas. Um ícone não equivale a uma mensagem. Se o layout misturar notas e mensagens use text_node_ids para escolher somente as falas. Grupos rotulados bot:principal, subbot:vendas, router:entrada, human:humano e exception:erro identificam contextos. Soluções multibot requerem roteador, exceção, atendimento humano e rota do roteador. O pacote gera um documento por bot e a topologia para configuração manual no tenant.
+
+O conector separa evidências explícitas de inferências geométricas e visuais. Uma imagem sem textos estruturados não garante geração. Use a interpretação visual para conferir o sentido de setas e identificar lacunas. Quando a fonte for insuficiente, complemente o design ou esclareça o pedido.
+
+### Contrato da operação
+
+Use o ID do artefato de origem e input.args com pipeline igual a plan. Adicione include_catalog e include_memory com valor true. A leitura cobre a árvore inteira e o índice e as pendências retornam em páginas de 30 por offset. Relacione part com source.read. Use source.note com part, note e fragment para persistir decisões por parte. O fragmento admite overrides, edges, links, roles e ignore. Para corrigir um fragmento grave novamente a parte. Conflitos entre partes bloqueiam a consolidação. O plano é cálculo puro. Para gerar repita a configuração com pipeline igual a build.
+
+Exemplo de argumentos para um desenho com dois estados. Substitua os IDs e regras pelos observados no arquivo.
+
+~~~json
+{
+  "pipeline":"build",
+  "include_memory":true,
+  "include_catalog":true,
+  "overrides":{
+    "10:1":{"id":"menu","start":true,"text_node_ids":["10:2"]},
+    "10:3":{"id":"sales","terminal":true}
+  },
+  "edges":{"10:4":{"value":"1"}},
+  "journeys":[{"inputs":["1"],"expected_path":["menu","sales"]}]
+}
+~~~
+
+- Para uma conexão ambígua indique source e target reais em edges pelo ID do conector e a regra confirmada. value produz igualdade. Para outras condições use conditions do compilador. fallback indica saída padrão e automatic indica uma passagem sem aguardar entrada. Em links, use um ID de evidência do desenho para ligações confirmadas que não estejam no grafo. Exclusões em ignore exigem motivo.
+- Em overrides, variables gera SetVariable. scripts recebe objetos com recipe, input e output. As receitas disponíveis são digits, trim, lower e parseJson. O plugin gera JavaScript e verifica a sintaxe. Não executa código fornecido pelo desenho. Scripts personalizados e requisitos adicionais exigem manutenção específica e testes.
+- Uma anotação como GET /clientes busca método e rota. Para vincular um contrato use apis com objetos como {"id":"get_client","resource":"clientEndpoint"}. O vínculo deve ser único e ter destino. GET e HEAD geram ProcessHttp com referência a recurso HTTPS que o administrador precisa configurar. Escritas, inclusive POST de consulta, exigem tratamento de contrato aprovado. Nunca reproduza segredos, corpos ou scripts de uma coleção. Se for apenas uma mensagem, use message_only com fundamento.
+- desk recebe o nome confirmado da fila para MergeContact com Team e ForwardToAgent. A configuração real do Desk, filas, endereços e horários precisa ser conferida no cliente. Para simular, use desk com queue, address e horários no formato do simulador. ProcessHttp e scripts exigem mocks por estado:fase:índice.
+- Sem journeys explícitas o plugin gera casos simples de igualdade e fallback até terminais alcançáveis. Não abrange todas as combinações nem executa integrações reais. Forneça trajetórias esperadas para ações, erros e exceções. Até 100 casos por build. Falha de jornada impede a entrega de documentos. Ausência de casos resulta em simulation_pending. Execute novamente build com jornadas para obter um comprovante integral verificável.
+
+### Caso de aceite e rastreabilidade
+
+Crie três frames com os nomes Início, Fim Comercial e Fim Inválido. Insira uma fala por frame. Ligue o primeiro ao comercial com o rótulo 1 e ao inválido com fallback. Para o piloto, use IDs de estado menu, sales e invalid em overrides. Simule entrada 1 com caminho menu → sales e 9 com menu → invalid. Espere três estados compilados, duas transições internas, duas jornadas aprovadas e zero ambiguidades. Inverta uma seta ou remova seu destino e confirme que a próxima geração solicita esclarecimento.
+
+Em Beholder → Plugins e MCP, confira plugin.source, plugin.mapping e os recibos de figma.generate. Compare nós, textos, transições, hashes e IDs de saída. A cobertura estrutural compara estados compilados com estados mapeados. A cobertura textual compara textos usados com textos visíveis, inclusive anotações. As transições validadas indicam vínculos internos aceitos pelo compilador. Nada disso comprova sozinho fidelidade ao atendimento real. Verifique itens excluídos, falhas visuais e roteamento entre bots.
+
+Exporte o NDJSON completo de uma missão concluída e rode `python auditar_work2.py missao.ndjson`. O verificador compara origem, release, mapa, recibos, saídas e jornadas. Exige pelo menos uma jornada no build e um snapshot verificado. Uma alteração isolada no mapa invalida a conferência. O arquivo contém dados privados e não é uma assinatura digital. Antes de publicar importe em homologação, configure os recursos e valide jornadas no canal real.
 
 ## 2. Criar um fluxo
 
@@ -156,7 +215,7 @@ Registre SHA da base e do candidato, mudanças, matriz de requisitos, testes, re
 
 Esta seção usa o estudo do guia “Como criar um especialista BLIP”, de 14/12/2026, especialmente as seções 02, 07, 08 e 09. O perfil de regressão exige os IDs dos blocos desse bot. Para outro cliente use instalação separada e o perfil default ou strict.
 
-1. Sincronize o commit do plugin 2.1.3, confira o adaptador gerenciado e publique a versão. Ative para Work e selecione ou crie uma instalação exclusiva de homologação. A comparação local dispensa chaves do bot.
+1. Sincronize o commit do plugin 2.2.0, confira o adaptador gerenciado e publique a versão. Ative para Work e selecione ou crie uma instalação exclusiva de homologação. A comparação local dispensa chaves do bot.
 2. No painel do especialista envie separadamente os arquivos alperprincipalhml(1).json e alperprincipalhml_renovacao_camelCase.json como artefatos JSON privados da instalação. Identifique o original de 156 blocos e o candidato de 165. Não coloque os exports no repositório.
 3. Selecione **Revisar impacto e regras entre versões** (specialist.diff). Informe o original como artefato principal, o candidato na comparação e o argumento profile com o valor alper-renovacao-hml. A comparação usa os IDs internos, mesmo quando vários blocos têm a mesma numeração.
 4. No Work2 use um projeto de homologação com snapshot pronto e modo comum. Digite a menção abaixo, escolha o cliente, a base e o segundo artefato. Só autorize o par necessário. Se a missão exigir alteração no repositório, peça um relatório em arquivo e testes sobre dados sintéticos. Operações externas não são permitidas nesse fluxo.
@@ -177,9 +236,9 @@ O código de saída 1 indica bloqueio pelo validador. O registro de referência 
 
 **Antes de liberar**. Teste em HML as datas nos limites do ano e em 29 de fevereiro, optin verdadeiro e falso, PDF válido e expirado, domínio autorizado e preservação de URL assinada. Confira autenticação, atendimento, transições do agente e consentimento no canal. Registre evidências sem dados pessoais. Guarde o export anterior e valide a restauração em rascunho isolado. Nenhuma destas verificações autoriza publicação.
 
-## Piloto REST com BLIP Architect 2.1.3
+## Piloto REST com BLIP Architect 2.2.0
 
-Use este roteiro enquanto o registro MCP estiver indisponível. Aplique o diferencial do Van Gogh antes do plugin. Sobre a versão 2.1.2, copie os arquivos do plugin para a raiz do repositório independente. Sincronize a origem com preservação de ferramentas locais, publique e ative 2.1.3 para Work. Instale essa versão no cliente de homologação. O adapter-manager cuida da instalação.
+Use este roteiro enquanto o registro MCP estiver indisponível. Aplique o diferencial do Van Gogh antes do plugin. Sobre a versão 2.1.3, copie os arquivos do plugin para a raiz do repositório independente. Sincronize a origem com preservação de ferramentas locais, publique e ative 2.2.0 para Work. Instale essa versão no cliente de homologação. O adapter-manager cuida da instalação.
 
 1. Em Plugins → BLIP Architect → Ferramentas → MCP → Figma REST, selecione a instalação. Conecte uma conta com acesso de leitura ao arquivo por token pessoal com file_content:read ou pelo OAuth REST configurado pelo administrador.
 2. No Figma, crie um frame com quatro grupos visíveis. Em menu escreva “Como podemos ajudar? 1. Comercial 2. Suporte”. Em sales escreva “Conheça nossos planos.” Em support, “Consulte a central de ajuda.” Em invalid, “Opção inválida. Digite 1 ou 2.” Indique as ligações descritas no pedido. Copie o link da seleção do frame inteiro.
@@ -200,13 +259,13 @@ Em Beholder → Plugins e MCP, confira plugin.source com provider figma_rest, n�
 
 Para outros fluxos, explicite decisões ausentes do quadro. Use catalog.search quando forem necessárias referências de APIs fora deste piloto. Não use flow.from_design para uma seleção REST. O roteiro MCP abaixo é independente.
 
-## Piloto MCP Figma → Work2 → BLIP Architect 2.1.3
+## Piloto MCP Figma → Work2 → BLIP Architect 2.2.0
 
 **Objetivo.** Gerar um menu de atendimento do zero para um cliente de homologação. Nada é publicado no Builder. O caso usa um único bot com quatro estados. Não faz transferência real, chamadas de negócio, scripts ou integração com Desk.
 
 ### Preparação
 
-1. Aplique primeiro a atualização do Van Gogh e depois a do repositório BLIP Architect 2.1.2. Faça commit dos arquivos do plugin, sincronize a branch e preserve as ferramentas locais. Antes de publicar 2.1.3, configure as duas leituras pelo botão ? da aba MCP. Use exatamente os IDs figma_metadata e figma_design_context, host mcp.figma.com, caminho /mcp, ferramentas get_metadata e get_design_context. Ambas precisam de autorização OAuth, descoberta com readOnlyHint e habilitação operacional. Salve, publique e ative em Work. Crie uma instalação exclusiva de homologação vinculada a essa release. Não use o token de produção.
+1. Aplique primeiro a atualização do Van Gogh e depois a do repositório BLIP Architect 2.1.3. Faça commit dos arquivos do plugin, sincronize a branch e preserve as ferramentas locais. Antes de publicar 2.2.0, configure as duas leituras pelo botão ? da aba MCP. Use exatamente os IDs figma_metadata e figma_design_context, host mcp.figma.com, caminho /mcp, ferramentas get_metadata e get_design_context. Ambas precisam de autorização OAuth, descoberta com readOnlyHint e habilitação operacional. Salve, publique e ative em Work. Crie uma instalação exclusiva de homologação vinculada a essa release. Não use o token de produção.
 2. Crie um frame pequeno no Figma, com quatro grupos de texto e setas. Nomeie os grupos menu, sales, support e invalid. Use textos reais autorizados ou o exemplo abaixo. Identifique as saídas 1 e 2, o caminho inválido e a nova tentativa. Comercial e Suporte terminam sem pedir outra entrada.
 3. Copie o link da seleção. Por exemplo, /design/ABC/Projeto?node-id=12-34 fornece fileKey ABC e nodeId 12:34. Confira a leitura no playground antes de iniciar. Se o servidor omitir a anotação de leitura ou não retornar o texto, pare.
 4. Abra Work2 em um projeto de testes com snapshot, runner e Node disponíveis. Deixe Autônomo desligado, selecione o plugin e o cliente de homologação da mesma versão, artefato Nenhum. Não anexe um JSON de fluxo. A missão deve criar também uma evidência testável no workspace, pois o Work2 exige modificação e teste aprovado no snapshot para concluir.
@@ -236,7 +295,7 @@ No workspace crie evidencia-menu.json com o ID e hash do artefato, o hash da lei
 ### Aprovação
 
 1. Abra Beholder → Plugins e MCP. Compare as duas leituras com o nó autorizado. Conte sete chamadas observadas com sucesso, sem contar os eventos de planejamento. A terceira deve citar o hash da segunda. As quatro seguintes devem usar o mesmo artefato gerado. Confira recibos, rotas e o teste do workspace. A prova de leitura é exigida pelo Work2. Uma execução manual isolada do compilador não tem essa garantia.
-2. Baixe o NDJSON pelo Beholder. Execute na raiz do plugin `python auditar_work2.py caminho/do/beholder.ndjson`. O verificador deste caso exige a release 2.1.3, os dois IDs locais acima, a ordem exata e snapshot verificado. Falhas ou tentativas extras invalidam o ensaio estrito. O arquivo contém dados privados. Guarde-o localmente.
+2. Baixe o NDJSON pelo Beholder. Execute na raiz do plugin `python auditar_work2.py caminho/do/beholder.ndjson`. O verificador deste caso exige a release 2.2.0, os dois IDs locais acima, a ordem exata e snapshot verificado. Falhas ou tentativas extras invalidam o ensaio estrito. O arquivo contém dados privados. Guarde-o localmente.
 3. Baixe a saída da instalação em Especialistas. Compare os quatro textos e as condições com o Figma e confirme o hash do artefato no recibo. A validação automática confere encadeamento e testes. Ela não certifica a autoria do NDJSON nem a fidelidade visual de um protótipo arbitrário.
 4. Controle negativo em missão separada. Tente flow.from_design sem a leitura, com hash incorreto ou de outra missão sem leitura correspondente. Espere PLUGIN_WORK_MCP_SOURCE_REQUIRED e nenhum novo artefato. Se a URL, a autorização ou o nó falhar, não aceite uma resposta que use o exemplo como substituto.
 
