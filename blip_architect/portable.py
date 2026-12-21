@@ -501,6 +501,22 @@ async def dispatch(
         return graph.compare(doc, args["_server_comparison"], args)
     if operation == "flow/simulate":
         return journey(doc, args)
+    if operation == "flow/from-design":
+        # A small, explicit text-only template. No code, URLs or actions from the design.
+        if set(args) != {"menu", "sales", "support", "invalid"} or any(
+            not isinstance(v, str) or not v.strip() or len(v)>800 or
+            any(mark in v for mark in ("{{", "}}", "<script", "://"))
+            for v in args.values()
+        ):
+            raise AnalysisError("BLIP_DESIGN_COPY_INVALID")
+        edges=[{"to":target,"conditions":[{"comparison":"equals","values":[value]}]}
+               for value,target in (("1","sales"),("2","support"))]
+        states=[{"id":key,"messages":[args[key]],"transitions":edges,"fallback":"invalid"}
+                for key in ("menu","invalid")]
+        states.extend({"id":key,"messages":[args[key]],"input":False,"terminal":True}
+                      for key in ("sales","support"))
+        doc={"schema_version":"1.0","bots":[{"id":"main","role":"main","start":"menu","states":states}]}
+        return exports(compile_solution(doc)["flows"])
     if operation == "flow/compile":
         flows = compile_solution(doc)["flows"]
         return {

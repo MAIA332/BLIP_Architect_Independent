@@ -1,4 +1,4 @@
-# BLIP Architect 2.1.1 • evidências e limites
+# BLIP Architect 2.1.2 • evidências e limites
 
 A versão 2.1.0 já possuía compilador, controle de escopo, verificação de propriedades, simulação por mocks e contratos de API. A revisão do perfil alper verificava individualmente chamadas existentes, mas não provava que todos os nove estados necessários estavam presentes ou que os dois caminhos de consulta seguiam o contrato do caso. O perfil separado alper-renovacao-hml faz essa comparação sem impor regras de um cliente a outros bots.
 
@@ -13,3 +13,7 @@ O validador apontou nove itens de revisão. São três avisos CONTENT_LINK, um D
 A coleção com 208 requisições foi percorrida em cinco páginas do catálogo. O inventário sinalizou 81 ocorrências de cabeçalhos potencialmente sensíveis com valores literais. Esse total não equivale a chaves distintas nem confirma validade. Use uma cópia saneada, revise também variáveis, autenticação herdada e exemplos de resposta e rotacione credenciais reais ainda válidas.
 
 O teste local passou pelo contrato do host, a leitura do arquivo de repositório e a captura do adaptador, com o endpoint ASGI em processo e credencial descartável. O ambiente de execução do Coolify e a instalação das dependências em produção ainda precisam de homologação.
+
+## Piloto por MCP
+
+Execute python -m pytest -q tests/test_design_menu.py. O teste local compila os textos sintéticos, valida a saída, cobre as três jornadas e rejeita interpolação de segredo. Para o ensaio com a conta, use docs/CASO-FIGMA-WORK2.md e o arquivo NDJSON exportado pelo Beholder. A prova de integração local usa respostas simuladas e não constitui homologação no Figma ou Builder do cliente.
