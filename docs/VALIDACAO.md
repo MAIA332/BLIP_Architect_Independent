@@ -1,17 +1,15 @@
-# BLIP Architect 2.1.0 • Evidências e limites
+# BLIP Architect 2.1.1 • evidências e limites
 
-O pacote foi testado localmente com o código fornecido do Van Gogh e com o export original e o candidato de 165 blocos. Os arquivos do cliente não acompanham o repositório. O relatório de referência e os testes do kit orientam as regras de domínio implementadas em Python. Não é necessário carregar esses arquivos em tempo de execução.
+A versão 2.1.0 já possuía compilador, controle de escopo, verificação de propriedades, simulação por mocks e contratos de API. A revisão do perfil alper verificava individualmente chamadas existentes, mas não provava que todos os nove estados necessários estavam presentes ou que os dois caminhos de consulta seguiam o contrato do caso. O perfil separado alper-renovacao-hml faz essa comparação sem impor regras de um cliente a outros bots.
 
-## Verificações
+## Reprodução local
 
-- 76 testes do plugin, incluindo os 49 testes anteriores. A suíte cobre os scripts sintéticos do menu, reparo de assinaturas, escopo, conflitos, cartões, encaminhamentos, Figma e limites.
-- 41 testes nos arquivos test_plugin_managed, test_plugin_portable_v2, test_portable_plugin_contract, test_specialist_github_import e test_specialist_production_security do host.
-- Leitura do ZIP por parse_repository_archive, validação por checked_bundle e captura do adapter.json por managed.capture. O teste usa um commit sintético local. O digest da versão publicada deve ser conferido no painel.
-- Execução local do gerenciador via POST /run, com worker descartável e dependências compatíveis da base. Saúde, flow.validate e as oito operações specialist foram exercitadas. O teste de plano reproduziu por igualdade estrutural o JSON com filtroData. A simulação percorreu uma falha 503 seguida de 200 até o bloco de entrega.
-- O relatório de flow.validate para o candidato de referência contém 82 scripts verificados, zero erros e 169 avisos. Inclui regras herdadas e verificações adicionais. Um aviso pode se repetir em mais de uma análise. Isso não equivale à auditoria menor do kit anterior.
+O arquivo evaluations/alper-hml-evidencia.json contém apenas a matriz, identificadores técnicos, totais e hashes canônicos. As instruções para reconstruí-lo estão em docs/GUIA.md. Os dois exports privados e a coleção original ficam fora do pacote.
 
-## Limites
+O teste com os exports da Alper Network preservou 152 estados, modificou quatro, incluiu nove e removeu zero. As 27 verificações estáticas e 11 rotas simuladas passaram. Cinco mutações negativas foram bloqueadas em cópias do candidato. Elas substituíram o objeto de entrada do PDF por uma propriedade, repetiram o retry, mudaram optin, introduziram corpo no GET e alteraram um bloco fora do escopo.
 
-As provas usam um executor local, sem GitHub, sessão real de Studio, persistência em produção, credenciais de rede ou bot real. O histórico e as fontes autorizadas são geridos pelo host. A ativação de Work, o acesso às fontes por cliente e os planos precisam ser conferidos no ambiente instalado. O plugin não altera o host nem concede a si mesmo autorização de rede.
+O validador apontou nove itens de revisão. São três avisos CONTENT_LINK, um DYNAMIC_TARGET, um LEGACY_NAME, dois CHECK_ES5 e dois RENDER_REQUIRED. Verifique as ligações de conteúdo e o destino dinâmico no Builder, os scripts no motor do bot e o menu renderizado no WhatsApp. Os testes de rota usam mocks de HTTP e saídas de script. Não houve execução do JavaScript do cliente, publicação, consulta de apólices, acesso a filas ou envio de mídia.
 
-O validador encontra padrões conhecidos. JavaScript arbitrário e menus dinâmicos não são executados no adaptador. Teste o payload efetivo e valide os efeitos externos no canal. A geração Figma recebe JSON do arquivo com mapeamento explícito. Outros documentos entram como evidência revisada. O plugin não extrai automaticamente todas as interações de uma captura ou de um PDF. A política de aprendizado exige revisão e inclusão de testes, sem retreinamento autônomo.
+A coleção com 208 requisições foi percorrida em cinco páginas do catálogo. O inventário sinalizou 81 ocorrências de cabeçalhos potencialmente sensíveis com valores literais. Esse total não equivale a chaves distintas nem confirma validade. Use uma cópia saneada, revise também variáveis, autenticação herdada e exemplos de resposta e rotacione credenciais reais ainda válidas.
+
+O teste local passou pelo contrato do host, a leitura do arquivo de repositório e a captura do adaptador, com o endpoint ASGI em processo e credencial descartável. O ambiente de execução do Coolify e a instalação das dependências em produção ainda precisam de homologação.

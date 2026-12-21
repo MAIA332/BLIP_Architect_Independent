@@ -356,9 +356,9 @@ def review(doc, args):
     candidate = args.get("_server_comparison", doc)
     report = validate_layout(candidate, include_specialist=False)
     profile_name = args.get("profile", "default")
-    check(profile_name in ("alper", "default", "strict"), "PROFILE_INVALID")
+    check(profile_name in ("alper", "default", "strict", "alper-renovacao-hml"), "PROFILE_INVALID")
     issues = findings(
-        candidate, base, profile_name in ("strict", "alper"), profile_name == "alper"
+        candidate, base, profile_name != "default", profile_name in ("alper", "alper-renovacao-hml")
     )
     result = {}
     if base:
@@ -380,6 +380,14 @@ def review(doc, args):
             issues.append(dict(code="STATE_REMOVED", severity="error"))
         if "allowedStates" in args and changed - set(args["allowedStates"]):
             issues.append(dict(code="SCOPE_EXCEEDED", severity="error"))
+    if profile_name == "alper-renovacao-hml":
+        check(base is not None, "COMPARISON_REQUIRED")
+        from .alper import evaluate
+        matrix = evaluate(base, candidate)
+        result["renewals"] = matrix
+        for row in matrix["checks"]:
+            if not row["passed"]:
+                issues.append(dict(state=row["state"], code=row["id"], severity="error"))
     counts = Counter(x["code"] for x in issues)
     total = sum(x["severity"] == "error" for x in issues) + report["error_count"]
     offset = args.get("findingOffset", 0)

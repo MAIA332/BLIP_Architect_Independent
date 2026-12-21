@@ -511,7 +511,14 @@ async def dispatch(
     if operation == "reference/analyze":
         return {"ok": True, "result": analyze_builder_reference(doc)}
     if operation == "postman/catalog":
-        return {"ok": True, "result": catalog_postman(doc)}
+        inventory = catalog_postman(doc)
+        offset = args.get("offset", 0)
+        if type(offset) is not int or not 0 <= offset <= inventory["operations"]:
+            raise AnalysisError("POSTMAN_OFFSET_INVALID")
+        inventory["requests"] = inventory["requests"][offset:offset+50]
+        inventory["offset"] = offset
+        inventory["next_offset"] = offset+50 if offset+50 < inventory["operations"] else None
+        return {"ok": True, "result": inventory}
     if operation == "api/blueprint":
         return postman_to_action(doc, args.get("request_index", -1))
     if operation == "flow/validate":

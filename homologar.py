@@ -58,7 +58,7 @@ def run(client, client_key, bot, artifact):
         or actual != bot
     ):
         raise RuntimeError("Destino diferente do esperado")
-    if client.get("health").raise_for_status().json()["version"] != "2.1.0":
+    if client.get("health").raise_for_status().json()["version"] != "2.1.1":
         raise RuntimeError("Versão incorreta")
     report = execute("flow.validate", file=artifact)["result"]
 

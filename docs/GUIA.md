@@ -1,4 +1,4 @@
-# BLIP Architect 2.1.0
+# BLIP Architect 2.1.1
 
 Use este guia com o executor portátil v2. O especialista cria JSON, revisa exports, calcula diferenças e testa jornadas por simulação. Uma instalação representa um cliente e um bot. Mantenha instalações distintas para homologação e produção.
 
@@ -7,7 +7,7 @@ Use este guia com o executor portátil v2. O especialista cria JSON, revisa expo
 1. Guarde a versão anterior do plugin, o export do bot e os trabalhos locais. Copie o conteúdo da pasta do pacote para a raiz do repositório independente na main. Mantenha manifest.json, adapter.json e pyproject.toml nessa raiz.
 2. No Van Gogh com adapter-manager ativo, sincronize a origem pelo Studio e confira o commit. O host prepara a versão e resolve as dependências. Não é necessário cadastrar um serviço adicional no Coolify.
 3. Publique a release e atualize a ativação de Work ou Chat. Instale a versão para cada cliente escolhido. A sincronização modifica o rascunho e não migra instalações automaticamente.
-4. Verifique a saúde da versão 2.1.0 e valide examples/builder-reference.json. Os cálculos funcionam sem rede. Para acesso remoto, solicite a revisão do digest desta versão e restrinja os destinos de escrita por instalação. A aprovação do pacote anterior não é transferida.
+4. Verifique a saúde da versão 2.1.1 e valide examples/builder-reference.json. Os cálculos funcionam sem rede. Para acesso remoto, solicite a revisão do digest desta versão e restrinja os destinos de escrita por instalação. A aprovação do pacote anterior não é transferida.
 5. Para retorno, vincule a instalação anterior compatível. No Work, se necessário, publique a correção com uma versão nova e atualize a ativação. Restaure o rascunho BLIP separadamente por recibo. O modo externo legado tem exemplos em compose.adapter.yml e registry.example.json.
 
 ## 2. Criar um fluxo
@@ -151,3 +151,28 @@ Use examples/builder-reference.json. Um caso divergente faz a suíte falhar e ma
 ### Critérios de liberação
 
 Registre SHA da base e do candidato, mudanças, matriz de requisitos, testes, ressalvas e restauração. Não avance com erro de escopo, destino quebrado ou falha crítica de consentimento. A operação publish.stage revalida o fluxo e compara as alterações com o rascunho antes da gravação. Os relatórios de jornada e requisitos são evidências para a aprovação do operador. Não há publicação automática nem treinamento automático com dados privados.
+
+## Alper Network • Homologação do extrato de renovação
+
+Esta seção usa o estudo do guia “Como criar um especialista BLIP”, de 14/12/2026, especialmente as seções 02, 07, 08 e 09. O perfil de regressão exige os IDs dos blocos desse bot. Para outro cliente use instalação separada e o perfil default ou strict.
+
+1. Sincronize o commit do plugin 2.1.1, confira o adaptador gerenciado e publique a versão. Ative para Work e selecione ou crie uma instalação exclusiva de homologação. A comparação local dispensa chaves do bot.
+2. No painel do especialista envie separadamente os arquivos alperprincipalhml(1).json e alperprincipalhml_renovacao_camelCase.json como artefatos JSON privados da instalação. Identifique o original de 156 blocos e o candidato de 165. Não coloque os exports no repositório.
+3. Selecione **Revisar impacto e regras entre versões** (specialist.diff). Informe o original como artefato principal, o candidato na comparação e o argumento profile com o valor alper-renovacao-hml. A comparação usa os IDs internos, mesmo quando vários blocos têm a mesma numeração.
+4. No Work2 use um projeto de homologação com snapshot pronto e modo comum. Digite a menção abaixo, escolha o cliente, a base e o segundo artefato. Só autorize o par necessário. Se a missão exigir alteração no repositório, peça um relatório em arquivo e testes sobre dados sintéticos. Operações externas não são permitidas nesse fluxo.
+
+> @blip-architect Compare a base e o candidato de renovação da Alper Network HML com specialist.diff e profile alper-renovacao-hml. Confira a matriz renewals, o escopo, os erros e os avisos. Registre evidências sanitizadas em docs/renovacao-hml.md. Não publique e não registre URLs assinadas.
+
+**Leitura do resultado**. Confira renewals.checks e os campos de origem, estado, condição esperada e aprovação. O caso esperado mantém 152 estados sem mudanças, altera quatro, acrescenta nove e remove zero. As verificações estáticas usam os nomes e convenções destes scripts. As simulações percorrem as saídas reais com resultados de script e HTTP controlados. Uma divergência de forma requer revisão. O teste não interpreta o JavaScript do cliente e não comprova sua execução na plataforma.
+
+Para reproduzir no repositório independente, com as dependências de pyproject.toml instaladas, execute em um terminal com acesso aos arquivos privados.
+
+```bash
+python homologar_renovacao.py "alperprincipalhml(1).json" "alperprincipalhml_renovacao_camelCase.json"
+```
+
+O código de saída 1 indica bloqueio pelo validador. O registro de referência em evaluations/alper-hml-evidencia.json utiliza hashes de JSON canônico. Eles podem diferir dos hashes binários da interface. O perfil alper-renovacao-hml é deliberadamente específico para o escopo dessa entrega. Em ajustes posteriores use specialist.plan com a base atual, hash canônico e estados autorizados, e compare a saída com profile alper. Revise mudanças no envelope, campos espelhados e rotas dinâmicas.
+
+**Postman**. Para estudar a coleção inteira use um artefato separado, sem segredos reais, e a operação postman.catalog com offset 0. Continue pelo next_offset até null. Os índices para api.blueprint começam em zero. A criação de uma ação exige revisar corpo, método do comando interno, permissão, destino e variáveis por cliente. O transporte POST por si só não distingue leitura de escrita. Uma ferramenta HTTP genérica não reproduz automaticamente os comandos do Builder.
+
+**Antes de liberar**. Teste em HML as datas nos limites do ano e em 29 de fevereiro, optin verdadeiro e falso, PDF válido e expirado, domínio autorizado e preservação de URL assinada. Confira autenticação, atendimento, transições do agente e consentimento no canal. Registre evidências sem dados pessoais. Guarde o export anterior e valide a restauração em rascunho isolado. Nenhuma destas verificações autoriza publicação.
