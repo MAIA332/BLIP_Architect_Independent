@@ -42,7 +42,7 @@ def verify_integral(header, events):
                 and proof.get("host") == "api.figma.com"
                 and proof.get("provider") == "figma_rest"
                 and proof.get("plugin") == "blip-architect"
-                and proof.get("version") == "2.2.0"
+                and proof.get("version") in ("2.2.0","2.2.1")
                 and re.fullmatch("[a-f0-9]{64}", proof.get("sha256", "")),
                 "Origem integral inválida",
             )
@@ -156,7 +156,7 @@ def verify(rows):
             release
             and proof.get("release_id") == release
             and proof.get("plugin") == "blip-architect"
-            and proof.get("version") in ("2.1.2", "2.1.3", "2.2.0"),
+            and proof.get("version") in ("2.1.2", "2.1.3", "2.2.0", "2.2.1"),
             "Release incorreta ou alterada",
         )
         require(

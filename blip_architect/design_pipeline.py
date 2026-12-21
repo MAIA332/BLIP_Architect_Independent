@@ -545,4 +545,5 @@ def run(doc, args):
     if metrics["passed"] != len(checks):
         return {**result, "ok": False, "error": "JOURNEY_FAILED"}
     result["simulation_pending"] = not checks
+    result["delivery_ready"] = bool(checks and not issues and metrics["compiled"] == len(index) > 0 and metrics["passed"] == metrics["journeys"])
     return {**result, **out}

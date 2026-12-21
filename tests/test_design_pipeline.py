@@ -123,3 +123,12 @@ def test_multibot():
     a["overrides"]["3"].update(bot="other")
     r = run(d, a)
     assert r["ok"] and len(r["documents"]) == 3 and len(r["topology"]["routes"]) == 2
+
+
+def test_delivery_requires_simulated_journeys(monkeypatch):
+    assert run(design(),request())["delivery_ready"] is True
+    monkeypatch.setattr("blip_architect.design_pipeline.examples",lambda _: [])
+    assert not run(design(),dict(request(),journeys=[]))["delivery_ready"]
+    bad=request()
+    bad["journeys"][0]["expected_path"]=["menu","invalid"]
+    assert not run(design(),bad).get("delivery_ready")

@@ -1,0 +1,36 @@
+{
+  "base": "BLIP_Architect_2.2.0_P0-P4_Diferencial_20261221.zip",
+  "before": {
+    "homologar.py": "a58dc1ea3e30e44c8822a4e041bfa919d54d8c61c0180a6a527c000203b2538c",
+    "pyproject.toml": "22a001674869cb5e7b5a39223d5c59017efdf6966aff745d34f6ee71dae7dbd9",
+    "manifest.json": "3d0106dfc650b399999c94fc83ce0bfd192c7885f364ab5d5fff1397f460fe17",
+    "auditar_work2.py": "d60d839673bc97484cd60e479bc76c5bb3b048c51941dcf22dc817a0175e6f8a",
+    "README.md": "990d4d5c57be1c95d0d6161a76e4420b05918edc90822dd457f35ae67e655a83",
+    "prompts/agent.md": "adf1a55316cf5543637423aac2f85d03e236825c0a1f758119db7acd3102f83a",
+    "blip_architect/server.py": "e51e817fe02da81cf9a3c3d4ffd6d45c45131d513ccd6a1383805d95c1f3eaa5",
+    "blip_architect/design_pipeline.py": "6cc8870fd352bcae34353dddd9c4dca7de5f39cd6100b5bb0597fca30a9a9000",
+    "docs/GUIA.md": "fedd91cbb4a750c49c71c0b4cd69fd639fb2ec0fdac701e99479c3665e9161ed",
+    "docs/CASO-FIGMA-REST.md": "3e86d7e4d48c3178ea281d18e2d4bd8226a7b09a07f6f137b7e4cc5cb9b13816",
+    "docs/CASO-FIGMA-WORK2.md": "92a46fc5e320308cf82bc9b585276da605a14d5bceb9468d4a5b146b0e5142b3",
+    "docs/FIGMA-INTEGRAL.md": "9cce972e50e6cc3e0258b288faacda69bc90b7e8b0c429149fe272414ba07e9d",
+    "tests/test_api_reference.py": "096573a1bc210d9fe3d28d15b29e3de2b2097c9256e351e5af9013d50c6521d9",
+    "tests/test_design_pipeline.py": "bd4a7cacf823c26c5b74833007cd167d69ae3a15f0399d1b0a2488635d9eda16"
+  },
+  "after": {
+    "homologar.py": "5d0fd7d152ecb86e710a879084c59a408faaafc3c1184639c4afba7565f9109b",
+    "pyproject.toml": "c1ed5253cf236c6a62a22538abce83fb855f90001fa861fcded61f96be108d61",
+    "manifest.json": "444908c27b2e6f9b570aeddbaaf15b44c4944728c554076fbb727d975cb7d5a1",
+    "auditar_work2.py": "26e9dcb950ba41aae9ce86851850e7af8820a9bb26fc0a7d3696d92a3e063668",
+    "README.md": "c98db21ebe31aaca893ac903254c2e408f43cf818046808b9ffa2b832e47abd2",
+    "prompts/agent.md": "e99aea4f562a2318e458e405d5f3941cfd24f58df9888ac14eb7a2e0b2b9a5cb",
+    "blip_architect/server.py": "dc42c7b5f4ce431404671ab7be6e2ba0a4a00ee96c9d5e70a10b772ba05c8726",
+    "blip_architect/design_pipeline.py": "36007ac355799528b87e6de4d74d6ef9fb901785a5679e82e03aa9cee0dd4ad8",
+    "docs/GUIA.md": "3aed476d1fd98fa0a1d8f895e3f96a75c012050707d4d05bc7dd3a0526c632b9",
+    "docs/CASO-FIGMA-REST.md": "dcf952da5e1c6e11b84e491f56eea8ada9349a4975792f7e3bc3d166c6cc4321",
+    "docs/CASO-FIGMA-WORK2.md": "6c9eb782c5043cde5f0850e7f0ab85a3e55e514bdf8917dd20d04cbc93670373",
+    "docs/FIGMA-INTEGRAL.md": "6da46ebcb5251514b54b44279b246e99a86f09d1669a1afdf3282f18e09a9a83",
+    "tests/test_api_reference.py": "f29b001d6fca7b8b4e665e2dd08c0a50f9626a8d66b04f14732e0dfb47d3e155",
+    "tests/test_design_pipeline.py": "f3a5deb6094603614535c4a5b733a9e8450f51e32a368487c47aa21d67a9bcc4"
+  },
+  "remove": []
+}

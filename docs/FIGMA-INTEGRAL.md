@@ -1,10 +1,10 @@
 ## Criar um fluxo do zero com um arquivo ou várias páginas
 
-A versão 2.2.0 mantém a geração por mapeamento explícito de 2.1.3 e acrescenta planejamento e compilação integral na capacidade figma.generate. A lógica de estados, bots, JavaScript, Desk e integrações está neste plugin.
+A versão 2.2.1 mantém a geração por mapeamento explícito de 2.1.3 e acrescenta planejamento e compilação integral na capacidade figma.generate. A lógica de estados, bots, JavaScript, Desk e integrações está neste plugin.
 
 ### Preparação
 
-1. Atualize o host e a migração de tarefas de fonte. Sobre a raiz do plugin 2.1.3, aplique o diferencial e publique o commit no repositório independente. Sincronize a origem preservando as ferramentas locais. Atualize o catálogo Postman antes de publicar a versão. Confira a instalação automática do adaptador e das dependências, publique 2.2.0, ative Work e instale a versão no cliente. A nova release permite até 96 chamadas de ferramentas por missão. Acesso externo do adaptador continua separado e precisa de revisão para o novo código quando aplicável.
+1. Atualize o host e a migração de tarefas de fonte. Sobre a raiz do plugin 2.2.0, aplique o diferencial e publique o commit no repositório independente. Sincronize a origem preservando as ferramentas locais. Atualize o catálogo Postman antes de publicar a versão. Confira a instalação automática do adaptador e das dependências, publique 2.2.1, ative Work e instale a versão no cliente. A nova release permite até 96 chamadas de ferramentas por missão. Acesso externo do adaptador continua separado e precisa de revisão para o novo código quando aplicável.
 2. Conecte o Figma REST nessa instalação. Em Workspaces → GitHub Apps, confira o acesso de criação. Crie um projeto Outro → Somente JSON. Abra o snapshot, desative Autônomo para o piloto, escolha a instalação, Artefato autorizado em Nenhum e REST integral. Selecione a opção com visão para analisar setas em imagens. A leitura com visão depende de modelo visual disponível.
 3. No editor do Figma copie o link da página ou use Copy link to selection no frame. Para todo o arquivo remova a consulta após ? da URL de design. Verifique o escopo e a autorização para ler todas as páginas. Use um arquivo por missão.
 4. Substitua a URL fictícia no pedido e envie.
@@ -56,3 +56,7 @@ Crie três frames com os nomes Início, Fim Comercial e Fim Inválido. Insira um
 Em Beholder → Plugins e MCP, confira plugin.source, plugin.mapping e os recibos de figma.generate. Compare nós, textos, transições, hashes e IDs de saída. A cobertura estrutural compara estados compilados com estados mapeados. A cobertura textual compara textos usados com textos visíveis, inclusive anotações. As transições validadas indicam vínculos internos aceitos pelo compilador. Nada disso comprova sozinho fidelidade ao atendimento real. Verifique itens excluídos, falhas visuais e roteamento entre bots.
 
 Exporte o NDJSON completo de uma missão concluída e rode `python auditar_work2.py missao.ndjson`. O verificador compara origem, release, mapa, recibos, saídas e jornadas. Exige pelo menos uma jornada no build e um snapshot verificado. Uma alteração isolada no mapa invalida a conferência. O arquivo contém dados privados e não é uma assinatura digital. Antes de publicar importe em homologação, configure os recursos e valide jornadas no canal real.
+
+
+## Atualização de 2.2.0 para 2.2.1
+Atualize o Van Gogh antes de importar e publicar esta versão. Selecione a instalação no Studio e use o link do Figma em modo profundo com @blip-architect em projeto somente JSON. Confira no Beholder a fonte, a chamada inicial de planejamento, o build e os recibos. O build exige cobertura completa e ao menos uma jornada aprovada, sem falhas, para liberar a entrega. Revise a fidelidade ao design e homologue no ambiente de teste antes da publicação.
