@@ -4,7 +4,6 @@ import hashlib, re, json
 from collections import defaultdict, deque
 from .builder import AnalysisError
 from .figma_generate import generate_from_figma
-from .journeys import journey
 
 VAR = r"[A-Za-z][A-Za-z0-9_]{0,79}"
 RECIPES = {
@@ -311,6 +310,8 @@ def run(doc, args):
         )
         mapped[uid] = (bot, state)
         bots[bot].append(state)
+    from .spatial import resolve
+    graph, spatial = resolve(graph,found,parents,mapped,args)
     proof = []
     extra = []
     for via, binding in args.get("links", {}).items():
@@ -396,7 +397,10 @@ def run(doc, args):
                     to=end["id"], conditions=[dict(comparison="equals", values=[label])]
                 )
             )
-        elif fix.get("automatic"):
+        elif fix.get("automatic") or (edge.get("sequential") and not fix and not st.get("terminal")):
+            if "fallback" in st:
+                issue(via,"DUPLICATE_FALLBACK")
+                continue
             st.update(input=False, fallback=end["id"])
         else:
             issue(via, "CONDITION_REQUIRED")
@@ -484,6 +488,12 @@ def run(doc, args):
     metrics["visual_failures"] = sum(
         1 for v in doc.get("visual", {}).values() if v.get("error")
     )
+    metrics["spatial_elements"]=len(spatial)
+    metrics["spatial_contacts"]=sum("target" in x for x in spatial)
+    metrics["spatial_segments"]=sum(x["status"]=="segment" for x in spatial)
+    metrics["spatial_resolved"]=sum(x["status"]=="inferred" for x in spatial)
+    metrics["spatial_review"]=sum(x["status"]=="review" for x in spatial)
+    metrics["spatial_transitions"]=sum(x["kind"]=="spatial" for x in proof)
     metrics["scanned_parts"] = len(doc.get("parts", []))
     result = dict(
         ok=True,
@@ -491,12 +501,14 @@ def run(doc, args):
         ready_to_compile=not issues,
         issues=issues[offset : offset + 30],
         index=index[offset : offset + 30],
-        next_offset=offset + 30 if offset + 30 < max(len(issues), len(index)) else None,
+        spatial=spatial[offset:offset+30],
+        next_offset=offset + 30 if offset + 30 < max(len(issues), len(index),len(spatial)) else None,
         variables=sorted(variables),
         apis=api_log,
         publication_ready=False,
         effects_executed=False,
         artifact_map=dict(
+            spatial=spatial,
             states=index,
             edges=proof,
             apis=api_log,
@@ -520,6 +532,7 @@ def run(doc, args):
     )
     metrics["coverage"] = round(100 * metrics["compiled"] / max(1, len(index)), 2)
     checks = []
+    from .journeys import journey
     cases = args.get("journeys") or examples(spec)
     if len(cases) > 100:
         raise AnalysisError("JOURNEY_LIMIT")

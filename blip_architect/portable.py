@@ -484,7 +484,6 @@ async def dispatch(
     args = args if isinstance(args, dict) else {}
     doc = document or {}
     from . import graph
-    from .journeys import journey
     from .builder import compile_solution
 
     from .specialist import OPERATIONS
@@ -500,6 +499,7 @@ async def dispatch(
     if operation == "graph/compare":
         return graph.compare(doc, args["_server_comparison"], args)
     if operation == "flow/simulate":
+        from .journeys import journey
         return journey(doc, args)
     if operation == "flow/from-design":
         # A small, explicit text-only template. No code, URLs or actions from the design.
