@@ -62,12 +62,21 @@ def spec(doc, path, verb, op):
         f = {}
         for k, v in props.items():
             typ = pointer(doc, v).get("type")
-            if not valid(k) or typ not in ("string", "integer", "number", "boolean"):
+            if not valid(k) or typ not in ("string", "integer", "number", "boolean","array","object"):
                 raise ValueError()
+            desc=pointer(doc,v)
+            if typ=="array" and desc.get("items",{}).get("type") not in ("string","integer","number","boolean"):raise ValueError()
+            if typ=="object" and desc.get("properties"):raise ValueError()
             f[k] = dict(type=typ, required=k in s.get("required", []))
+            if typ=="array": f[k]["items"]=desc["items"]["type"]
+            for limit in ("minLength","maxLength"):
+                if limit in desc:
+                    if type(desc[limit])!=int or not 0<=desc[limit]<=100000:raise ValueError()
+                    f[k][limit]=desc[limit]
         return f
 
     params = []
+    constraints = {}
     body = {}
     for prop in doc["paths"][path].get("parameters", []) + op.get("parameters", []):
         p = pointer(doc, prop)
@@ -77,6 +86,14 @@ def spec(doc, path, verb, op):
             r"[A-Za-z][\w-]{0,60}", p["name"]
         ):
             params.append([p["in"], p["name"]])
+            definition=pointer(doc,p["schema"]) if "schema" in p else p
+            rule={}
+            if definition.get("format")=="date":rule["date"]=True
+            if "enum" in definition:
+                values=definition["enum"]
+                if not isinstance(values,list) or not 1<=len(values)<=100 or not all(isinstance(v,str) and len(v)<=100 for v in values):raise ValueError()
+                rule["enum"]=values
+            if rule:constraints[p["name"]]=rule
         else:
             raise ValueError()
     if "requestBody" in op:
@@ -111,6 +128,7 @@ def spec(doc, path, verb, op):
         else:
             raise ValueError()
     responses = {}
+    variants={}
     for status, res in op["responses"].items():
         if not re.fullmatch("[1-5][0-9]{2}", str(status)):
             continue
@@ -121,9 +139,16 @@ def spec(doc, path, verb, op):
         responses[str(status)] = (
             fields(schema) if schema and str(status).startswith("2") else {}
         )
+        if schema and str(status).startswith("2") and "x-variants" in schema:
+            rule=schema["x-variants"]
+            props=responses[str(status)]
+            if rule["field"] not in props or not isinstance(rule["cases"],dict) or not 1<=len(rule["cases"])<=32:raise ValueError()
+            for key,keys in rule["cases"].items():
+                if not re.fullmatch(r"[a-zA-Z0-9_.-]{1,60}",key) or not isinstance(keys,list) or not set(keys)<=props.keys():raise ValueError()
+            variants[str(status)]=dict(field=rule['field'],cases=rule['cases'])
     if not any(k.startswith("2") for k in responses) or len(responses) > 20:
         raise ValueError()
-    return dict(body=body, params=params, auth=auth, responses=responses)
+    return dict(body=body, params=params, auth=auth, responses=responses,variants=variants,constraints=constraints)
 
 
 def postman(doc):
@@ -337,7 +362,7 @@ def repair_inputs(op):
     conversions = {}
     for field, rule in op["body"].items():
         t = rule["type"]
-        example = {"integer": 42, "number": 7.5, "boolean": False, "string": 'a"b'}[t]
+        example = {"object":{},"array":[], "integer": 42, "number": 7.5, "boolean": False, "string": 'a"b'}[t]
         wire = json.dumps(example) if t != "string" else example
         if type(wire) != type(example):
             decoded = json.loads(wire)
@@ -387,9 +412,15 @@ def build(node, op):
             if not valid(key):
                 raise AnalysisError("PARAM_NAME_UNSUPPORTED")
             var = "encoded" + suffix + str(index)
+            guard='if(v==null||v==="")throw Error("required");'
+            constraint=op.get("constraints",{}).get(key,{})
+            if constraint.get("date"):
+                guard+='if(!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(v)||new Date(v).toISOString().slice(0,10)!==v)throw Error("date");'
+            if "enum" in constraint:
+                guard+='if('+json.dumps(constraint["enum"])+'.indexOf(v)<0)throw Error("enum");' 
             actions.append(
                 script(
-                    'function run(v){if(v==null)throw Error("required");return encodeURIComponent(String(v));}',
+                    'function run(v){'+guard+'return encodeURIComponent(String(v));}',
                     [key],
                     var,
                 )
@@ -426,8 +457,17 @@ def build(node, op):
                 "number": "Number.isFinite(Number(" + p + "))",
                 "boolean": "/^(true|false)$/.test(String(" + p + "))",
                 "string": "true",
+                "object": 'typeof parsed==="object"&&parsed!==null&&!Array.isArray(parsed)',
+                "array": 'Array.isArray(parsed)', 
             }[kind]
+            if kind in ("object","array"):
+                if kind=="array" and body[name].get("items"):
+                    test+="&&parsed.every(function(x){return "+{"integer":"Number.isSafeInteger(x)","number":"Number.isFinite(x)","boolean":"typeof x===\"boolean\"","string":"typeof x===\"string\""}[body[name]["items"]]+";})"
+                code+='var parsed=typeof '+p+'==="string"&&'+p+'?JSON.parse('+p+'):'+p+';'
+            for field,sign in [('minLength','>='),('maxLength','<=')]:
+                if field in body[name]:test+="&&String("+p+").length"+sign+str(body[name][field])
             expr = {
+                "object":"parsed","array":"parsed",
                 "string": "String(" + p + ")",
                 "boolean": "String(" + p + ')==="true"',
             }.get(kind, "Number(" + p + ")")
@@ -457,20 +497,25 @@ def build(node, op):
             approved_external_write=op["method"] not in ("GET", "HEAD"),
         )
     )
-    shapes = {
-        k: [f for f, v in fields.items() if v["required"]]
-        for k, fields in op["responses"].items()
-        if k.startswith("2")
-    }
-    code = """function run(status,body){
-    var schemas=SCHEMAS,s=String(status);
+    shapes={k:fields for k,fields in op["responses"].items() if k.startswith("2")}
+    code="""function run(status,body){
+    var schemas=SCHEMAS,variants=@@VARIANTS@@,s=String(status),own=Object.prototype.hasOwnProperty;
     if(s==="timeout")return "timeout";
-    if(!Object.prototype.hasOwnProperty.call(schemas,s))return "error";
+    if(!own.call(schemas,s))return "error";
     try{var r=typeof body==="string"&&body?JSON.parse(body):body;
-    for(var i=0;i<schemas[s].length;i++){if(!r||r[schemas[s][i]]==null)return "invalid";}
-    return "success";}catch(e){return "invalid";}}""".replace(
-        "SCHEMAS", json.dumps(shapes)
-    )
+    function valid(x,t){return t==="integer"?Number.isSafeInteger(x):t==="array"?Array.isArray(x):t==="object"?!!x&&typeof x==="object"&&!Array.isArray(x):typeof x===t;}
+    var fields=schemas[s];
+    for(var k in fields){
+      var rule=fields[k];
+      if(!r||r[k]==null){if(rule.required)return "invalid";continue;}
+      if(!valid(r[k],rule.type))return "invalid";
+      if(rule.type==="string"&&(r[k].length<rule.minLength||r[k].length>rule.maxLength))return "invalid";
+      if(rule.items)for(var n=0;n<r[k].length;n++)if(!valid(r[k][n],rule.items))return "invalid";
+    }
+    var v=variants[s];
+    if(v){var label=String(r[v.field]);if(!own.call(v.cases,label))return "invalid";
+    var keys=v.cases[label];for(var i=0;i<keys.length;i++)if(r[keys[i]]==null)return "invalid";}
+    return "success";}catch(e){return "invalid";}}""".replace("SCHEMAS",json.dumps(shapes)).replace("@@VARIANTS@@",json.dumps(op.get("variants",{})))
     actions.append(
         script(code, ["status" + suffix, "result" + suffix], "outcome" + suffix)
     )
@@ -563,12 +608,16 @@ def simulate(actions, op):
             "{"
             if status == "malformed"
             else {
-                k: {"boolean": True, "string": "mock", "integer": 1, "number": 1.1}[
+                k: {"object":{},"array":[],"boolean": True, "string": "mock", "integer": 1, "number": 1.1}[
                     s["type"]
                 ]
                 for k, s in op["responses"].get(status, {}).items()
             }
         )
+        variant=op.get('variants',{}).get(code)
+        if variant and isinstance(body,dict):
+            key=next(iter(variant['cases']))
+            body[variant['field']]={'true':True,'false':False}.get(key,key)
         mocks = {
             "call:enter:"
             + str(i): (

@@ -132,6 +132,7 @@ def form(page, found, m, audit, ops=()):
 
     group = dict(
         id=page["id"],
+        preview=True,
         label=page["name"][:140],
         items=items,
         pools=dict(
@@ -162,7 +163,9 @@ def compile_review(doc, payload):
     raw = run(scoped, dict(pipeline="plan"))["artifact_map"]["issues"]
     schema = form(scoped["document"]["children"][0], found, m, reconcile(m, raw), ops)
     answers = payload["answers"]
-    if not schema or set(answers) != {i["id"] for i in schema["items"]}:
+    preview = payload.get("preview") is True
+    allowed = {i["id"] for i in schema["items"]} if schema else set()
+    if not schema or not answers.keys() <= allowed or (not preview and answers.keys() != allowed):
         raise AnalysisError("REVIEW_CHANGED")
     changes = {}
     config = {}
@@ -171,7 +174,9 @@ def compile_review(doc, payload):
     errors = []
     for item in schema["items"]:
         k, code = item["node"], item["basis"]
-        answer = answers[item["id"]]
+        answer = answers.get(item["id"], {})
+        if preview and answer.get("status") != "approved":
+            continue
         value = answer["value"]
         if answer.get("status") != "approved" or not value or value == k:
             raise AnalysisError("REVIEW_INCOMPLETE")
@@ -247,7 +252,7 @@ def compile_review(doc, payload):
             seen.add(current)
             current = checked["arcs"][current][0]["to"]
     trials = []
-    if not errors:
+    if not errors and not preview:
         try:
             trials = exercise(found, checked)
             if not trials or len(trials) != len(checked["starts"]):
@@ -263,6 +268,8 @@ def compile_review(doc, payload):
             root=t["root"],
             states=t["validation"]["state_count"],
             warnings=t["validation"]["warning_count"],
+            warning_details=t["validation"]["warnings"],
+            tested_exits=t["validation"]["tested_exits"],
             sha256=t["validation"]["audit"]["source_sha256"],
             tests=dict(Counter(x["kind"] for x in t["tests"])),
         )
@@ -275,6 +282,9 @@ def compile_review(doc, payload):
         f"{sum(len(t['tests']) for t in trials)} testes e {sum(i['warnings'] for i in results)} avisos. "
         "Integrações simuladas. Não houve publicação."
     )
+    if preview:
+        count = sum(a.get("status") == "approved" for a in answers.values())
+        summary = f"Ensaio parcial · {count}/{len(allowed)} aprovadas. {len(faults)} falhas de integração. Sem compilação ou publicação."
     return dict(
         ok=True,
         ready_to_compile=False,
@@ -290,7 +300,7 @@ def compile_review(doc, payload):
         analysis_report=dict(
             status="needs_input",
             summary=summary,
-            blockers=errors[:20]
+            blockers=errors[:20] or (["Conclua as decisões para compilar."] if preview else [])
             or [
                 "Homologue os vínculos e o comportamento real antes de gerar uma entrega de produção."
             ],

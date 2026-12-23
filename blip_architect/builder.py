@@ -499,7 +499,7 @@ def _flow(document: Any, *, max_states: int = MAX_STATES) -> dict:
     return flow
 
 
-def validate_builder(document: dict, *, max_states: int = MAX_STATES) -> dict:
+def validate_builder(document: dict, *, max_states: int = MAX_STATES, tested_exits=None) -> dict:
     """Static checks, not a substitute for publishing to a real BLIP Builder."""
     flow = _flow(document, max_states=max_states)
     errors = []
@@ -543,7 +543,7 @@ def validate_builder(document: dict, *, max_states: int = MAX_STATES) -> dict:
                         )
                     else:
                         errors.append(f"FALLBACK_TARGET_MISSING:{key}:{target}")
-        elif not state.get("$conditionOutputs"):
+        elif not state.get("$conditionOutputs") and key not in (tested_exits or {}):
             warnings.append(f"TERMINAL_WITHOUT_FALLBACK:{key}")
         for typ in (
             "$contentActions",

@@ -137,3 +137,22 @@ def test_path_and_query_escaping():
         http = plans["i"][count]["settings"]
         assert "{{encoded" in http["uri"] and "/details" in http["uri"]
         assert ("?filter=" in http["uri"]) == (count == 2)
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="requires Node for generated JS")
+def test_variants_and_array_types():
+    from blip_architect.integration import build
+    doc = fixture("POST")
+    schema = doc["paths"]["/sample"]["post"]["responses"]["200"]["content"]["application/json"]["schema"]
+    schema["properties"]["labels"] = dict(type="array", items=dict(type="string"))
+    schema["x-variants"] = dict(field="active", cases={"true": ["labels"], "false": []})
+    op, = inventory(dict(data=doc), [])
+    actions, _ = build("a", op)
+    source = next(a["settings"]["source"] for a in actions
+                  if a["settings"].get("outputVariable", "").startswith("outcome"))
+    cases = [{"active":False}, {"active":True}, {"active":True,"labels":[1]}, {"active":True,"labels":["ok"]}]
+    result = subprocess.check_output(["node","-e",source+"\nconsole.log(JSON.stringify("+json.dumps(cases)+".map(v=>run(200,v))))"],text=True)
+    assert json.loads(result)==["success","invalid","invalid","success"]
+    schema["x-variants"]["cases"]={}
+    invalid, = inventory(dict(data=doc), [])
+    assert "body" not in invalid

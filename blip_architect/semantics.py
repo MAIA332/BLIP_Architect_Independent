@@ -369,6 +369,7 @@ def exercise(found,m):
                     paths[e['to']]=paths[k]+[(k,e)]
                     todo.append(e['to'])
         states=[]
+        exits={}
         def variable(k):
             return 'fixture'+slug(k)[2:]
         for k in paths:
@@ -381,6 +382,15 @@ def exercise(found,m):
                 state['messages']=body or [found[k]['characters']]
             if not links:
                 state['terminal']=True
+                binding=m.get('bindings',{}).get(k,{})
+                if k not in m['pending']:
+                    if roles[k]=='end':
+                        exits[slug(k)]='end'
+                    elif roles[k]=='desk' and binding.get('queue'):
+                        exits[slug(k)]='handoff'
+                        state['actions']=[dict(type='MergeContact',settings=dict(extras={'Team':binding['queue']})),dict(type='ForwardToAgent',settings={})]
+                    elif roles[k]=='redirect' and binding.get('return')=='previous':
+                        exits[slug(k)]='return_context'
                 if roles[k]!='end':state['title']='QA CHECKPOINT '+title
             elif len(links)==1 and not links[0].get('case'):
                 state['fallback']=slug(links[0]['to'])
@@ -396,8 +406,6 @@ def exercise(found,m):
         if len(states)<2:continue
         bot=dict(id='review',role='main',start=slug(root),states=states)
         output=dict(flow=compile_solution(dict(schema_version='1.0',bots=[bot]))['flows']['review'])
-        validation=validate_layout(output)
-        if not validation['ok']:raise AnalysisError('SEMANTIC_VALIDATION_FAILED')
         by_id={st['id']:st for st in states}
         def case_for(steps,start,stop=None):
             ctx={}
@@ -408,7 +416,8 @@ def exercise(found,m):
             mocks={}
             for sid in expected:
                 for i,a in enumerate(by_id[sid].get('actions',[])):
-                    mocks[f'{sid}:enter:{i}']=dict(status=200,body={}) if a['type']=='ProcessHttp' else dict(value='success' if a['settings']['outputVariable'].startswith('outcome') else '{}')
+                    if a['type']=='ProcessHttp':mocks[f'{sid}:enter:{i}']=dict(status=200,body={})
+                    elif a['type']=='ExecuteScript':mocks[f'{sid}:enter:{i}']=dict(value='success' if a['settings']['outputVariable'].startswith('outcome') else '{}')
             return dict(start=slug(start),expected_path=expected,context=ctx,mocks=mocks,
                 expected_reason='checkpoint' if stop else 'terminal',stop_at=slug(stop) if stop else None)
         tests=[]
@@ -418,11 +427,26 @@ def exercise(found,m):
                                   pending=[src for src,_ in steps if src in m['pending']]))
             for e in arcs.get(k,[]):
                 tests.append(dict(kind='edge',case=case_for([(k,e)],k,e['to'])))
+        for sid,kind in exits.items():
+            case=dict(start=sid,expected_path=[sid],expected_reason='terminal')
+            if kind=='handoff':case['expected_reason']='handoff_pending'
+            if kind=='return_context':
+                # The return destination belongs to the caller. Exercise both
+                # conditions in the QA harness without emitting a production edge.
+                for stack in ([],[slug(root)]):
+                    dest=stack[-1] if stack else None
+                    if dest and dest not in output['flow']:raise AnalysisError('RETURN_TARGET_INVALID')
+                    tests.append(dict(kind='resume_session' if dest else 'missing_session',case=dict(case,session_return=dest,expected_reason='return_to_caller' if dest else 'context_required')))
+                continue
+            tests.append(dict(kind='exit_'+kind,case=case))
         if len(tests)>2000:raise AnalysisError('SEMANTIC_TEST_LIMIT')
         for test in tests:
             response=journey(output,test['case'])
             test['passed']=response['ok']
             if not response['ok']:raise AnalysisError('SEMANTIC_JOURNEY_FAILED')
+        validation=validate_layout(output,tested_exits=exits)
+        validation['tested_exits']=exits
+        if not validation['ok']:raise AnalysisError('SEMANTIC_VALIDATION_FAILED')
         results.append(dict(root=root,document=output,validation=validation,tests=tests))
     return results
 

@@ -1,6 +1,6 @@
-# BLIP Architect 3.0.0 • integração e revisão
+# BLIP Architect 3.1.0 • integração e revisão
 
-Aplique sobre 2.6.0. O Van Gogh precisa do diferencial de revisão visual e referências. Importe o repositório atualizado, publique a versão e selecione-a na instalação. Inicie uma missão nova com a menção do cliente. As missões antigas continuam vinculadas à versão original.
+Aplique sobre 3.0.0. O Van Gogh precisa do diferencial de revisão flexível e da base de referências. Importe o repositório atualizado, publique a versão e selecione-a na instalação. Inicie uma missão nova com a menção do cliente. As missões antigas continuam vinculadas à versão original.
 
 ## Fontes aceitas
 
@@ -16,8 +16,16 @@ Em Plugins → Especialista → Instalação em uso, vincule a cópia FIG4 e uma
 1. Abra a revisão do plugin. Confira as coordenadas, a direção, os textos dos cartões e as notas próximas. A prévia reconstrói a geometria de caixas e extremidades vetoriais do FIG. O traçado pontilhado representa uma hipótese. Fontes, imagens e curvas originais não são reproduzidas.
 2. O ranking usa distância da ponta ou da cauda, direção e termos comuns. Barras de decisão e conectores não são destinos finais. A revisão evita sobrescrever uma saída ocupada e elimina retornos incondicionais que fechariam um ciclo. Um conector sobreposto pode duplicar uma ligação existente. Confirme antes de descartá-lo.
 3. Use a IA para comparar propostas, inclusive para discordar do ranking. A decisão humana deve considerar o significado da etapa. Rejeitar mantém o bloqueio. Salve a revisão antes de trocar de grupo.
-4. Confira a operação proposta e a documentação. Autorize o ensaio por item. No painel do grupo use Retomar compilação. Um PDF isolado ou uma rota sem contrato deixam pendências. Corrija o contrato e crie nova missão para obter a revisão atualizada.
+4. Confira a operação proposta e a documentação. Autorize o ensaio por item. No painel do grupo use Retomar compilação. Um PDF isolado ou uma rota sem contrato deixam pendências. Vincule a versão corrigida na instalação, reabra a revisão e marque a nova referência antes de executar.
 5. Examine no Beholder a matriz integrations e os campos errors, semantic e qa. A revisão gera um ensaio isolado. Os fluxos de teste usam condições de contexto simuladas para ramos sem regras executáveis. O mapa contém ações, resultados, hashes e contagens. Não constitui um export homologado para importar no tenant.
+
+## Ensaio da versão 3.1
+
+O botão Ensaiar aprovadas verifica as operações já aprovadas e mantém os demais itens abertos. Não compila. O painel aceita recuperação de propostas de outro ensaio da mesma fonte e aprovação em lote após conferência. Nenhuma proposta recuperada recebe autorização automaticamente.
+
+A matriz qa identifica as saídas exercitadas em tested_exits. Cada fim explícito exige um teste terminal. Transferências com fila simulam a entrega ao atendimento. Retornos ao contexto anterior são verificados com e sem sessão. O teste usa um chamador local, sem criar um destino de produção. Uma saída sem evidência mantém o aviso. A validação de um export isolado não herda a comprovação do ensaio.
+
+O leitor aceita listas de primitivas e objetos opacos sem subcampos definidos. Para respostas alternativas use a extensão opcional de schema JSON `"x-variants":{"field":"status","cases":{"ok":["id"],"pending":[]}}`. Declare o campo discriminador e todas as propriedades no mesmo schema. O script recusa variantes desconhecidas e campos obrigatórios ausentes. Datas de consulta em formato date e listas enum de texto são verificadas antes da chamada. Não há validação geral de todo o padrão OpenAPI.
 
 ## Contratos, testes e limites
 

@@ -99,10 +99,10 @@ def faithful_edit(document: dict, patches: list[dict] | None = None) -> dict:
     }
 
 
-def validate_layout(document: dict, *, include_specialist=True) -> dict:
+def validate_layout(document: dict, *, include_specialist=True, tested_exits=None) -> dict:
     flow = _as_flow(document)
     audit = analyze_builder_reference(document)
-    validation = validate_builder(document)
+    validation = validate_builder(document,tested_exits=tested_exits)
     errors = list(validation.get("errors", []))
     for key, state in flow.items():
         if not isinstance(state, dict):

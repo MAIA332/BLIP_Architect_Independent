@@ -255,7 +255,7 @@ def journey(doc, args):
                     continue
                 kind, s = a["type"], a.get("settings", {})
                 key = f"{current}:{phase}:{i}"
-                if kind in SCRIPT | {"ProcessHttp", "ForwardToAgent", "ProcessCommand"}:
+                if kind in SCRIPT | {"ProcessHttp", "ProcessCommand"} or (kind=="ForwardToAgent" and key in mocks):
                     check(key in mocks, "MOCK_REQUIRED")
                     mock = mocks[key]
                     if isinstance(mock, list):
@@ -308,6 +308,12 @@ def journey(doc, args):
             state.get("$defaultOutput"),
         )
         if not edge:
+            if 'session_return' in args and state.get('$title','').startswith('QA CHECKPOINT redirect '):
+                destination=args['session_return']
+                if not destination:return finish('context_required')
+                check(destination in flow and destination!=current,'RETURN_TARGET_INVALID')
+                events.append(dict(return_to=destination))
+                return finish('return_to_caller')
             return finish("terminal")
         current = resolve(edge["stateId"])
         check(current in flow, "DYNAMIC_DESTINATION_INVALID")

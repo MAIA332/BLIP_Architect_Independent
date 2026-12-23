@@ -18,7 +18,11 @@ def test_ports_and_real_journeys():
     assert not m['pending']
     assert {e['case']:e['to'] for e in m['arcs']['b']}=={'OK':'d','No':'c'}
     trial,=exercise(found,m)
-    assert trial['validation']['ok'] and len(trial['tests'])==5
+    assert trial['validation']['ok'] and len(trial['tests'])==7
+    assert sum(t['kind']=='exit_end' for t in trial['tests'])==2
+    assert trial['validation']['warning_count']==0
+    from blip_architect.builder import validate_builder
+    assert len(validate_builder(trial['document'])['warnings'])==2
     assert all(t['passed'] for t in trial['tests'])
 
 
