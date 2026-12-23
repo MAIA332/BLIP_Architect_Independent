@@ -205,6 +205,9 @@ def run(doc, args):
         for key in ('documents','document','generated'):
             subset.pop(key,None)
         subset.update(scope_id=args['scope_id'],delivery_ready=False,diagnostic_only=True)
+        if sub.get('reader')=='FIG4':
+            from .semantics import diagnose
+            return diagnose(sub,args,subset)
         return subset
     args = merge_parts(args)
     if args["pipeline"] not in ("plan", "build"):
