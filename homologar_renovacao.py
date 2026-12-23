@@ -11,9 +11,14 @@ async def run(base, candidate):
     diff = await dispatch(
         "specialist/diff",
         {},
-        {"profile": "alper-renovacao-hml", "_server_comparison": candidate},
+        {"profile": "strict", "_server_comparison": candidate},
         base,
     )
+    from evaluations.legacy_case import evaluate
+    diff["renewals"] = evaluate(base, candidate)
+    if diff["renewals"]["failed"]:
+        diff["ok"] = False
+        diff["error_count"] += diff["renewals"]["failed"]
     report = {
         k: diff[k]
         for k in (

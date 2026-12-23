@@ -199,7 +199,7 @@ def run(doc, args):
 
     if args.get('_server_review'):
         from .review_choices import compile_review
-        return compile_review(doc,args['_server_review'])
+        return compile_review(doc,dict(args['_server_review'],reference=args.get('_server_reference'),catalog=args.get('_server_catalog',[])))
     if 'scope_id' in args:
         from .sections import scope_snapshot
         sub=scope_snapshot(doc,args['scope_id'])
@@ -571,7 +571,7 @@ def run(doc, args):
         result.pop("delivery_ready", None)
         if args.get("audit_pages") is True and doc.get("reader") and doc.get("graph"):
             from .source_review import review
-            return review(doc,result)
+            return review(doc,result,args)
         return result
     if issues:
         return {**result, "ok": False, "error": "DESIGN_RESOLUTION_REQUIRED",

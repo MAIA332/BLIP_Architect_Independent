@@ -6,9 +6,15 @@ from .design_pipeline import nodes
 from .sections import scope_snapshot
 
 
-def review(doc, result):
+def review(doc, result,args=None):
+    from .integration import inventory
+    args=args or {}
+    ref=args.get('_server_reference') or {}
+    ops=inventory(ref,args.get('_server_catalog',[]))
     import json
     trace=result['artifact_map']
+    trace['reference']={k:ref[k] for k in ('kind','digest','revision') if k in ref}
+    trace['contracts_indexed']=len(ops)
     pages=[]
     groups=[]
     from .review_choices import form
@@ -39,7 +45,7 @@ def review(doc, result):
         edges=[dict(source=k,**edge) for k,links in m['arcs'].items() for edge in links]
         indexed+=len(edges)
         audit=reconcile(m,[i for i in raw if i['node'] in found])
-        group=form(page,found,m,audit)
+        group=form(page,found,m,audit,ops)
         if group:groups.append(group)
         row.update(status='analyzed',entries=m['starts'],transitions=len(edges),
                    cases=sum(bool(e.get('case')) for e in edges),

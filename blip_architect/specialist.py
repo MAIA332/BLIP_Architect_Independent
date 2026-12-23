@@ -179,25 +179,6 @@ def profile(doc, args):
     return dict(ok=True, sha256=digest(doc), patterns=rows[start : start + 40], **meta)
 
 
-def renewal(z):
-    uri = z.get("uri", "")
-    path, _, q = uri.partition("?")
-    pairs = parse_qsl(q, keep_blank_values=True)
-    headers = {k.lower(): v for k, v in z.get("headers", {}).items()}
-    return (
-        z.get("method") == "GET"
-        and path == "{{config.apiURL}}/api/v1/blip/renewals"
-        and sorted(k for k, v in pairs) == ["endDate", "startDate"]
-        and all(re.fullmatch(r"\{\{[a-zA-Z][a-zA-Z0-9.@]*\}\}", v) for k, v in pairs)
-        and len(set(v for _, v in pairs)) == 2
-        and not z.get("body")
-        and headers.get("x-api-key") == "{{config.ApiKey}}"
-        and headers.get("authorization") == "Bearer {{accessToken}}"
-        and z.get("responseStatusVariable")
-        and z.get("responseBodyVariable")
-    )
-
-
 def silent_cycles(flow):
     # Only unconditional default paths, without input, agents or redirections.
     graph = {}
@@ -229,7 +210,7 @@ def silent_cycles(flow):
         done.update(seen)
 
 
-def findings(doc, base=None, strict=False, alper=False):
+def findings(doc, base=None, strict=False):
     flow = _flow(doc)
     old = _flow(base) if base else {}
     issues = []
@@ -289,8 +270,6 @@ def findings(doc, base=None, strict=False, alper=False):
                 ):
                     flag("CHECK_ES5", path, "review")
             elif kind == "ProcessHttp":
-                if "/blip/renewals" in z.get("uri", "") and alper and not renewal(z):
-                    flag("RENEWALS_CONTRACT", path)
                 for key, v in z.get("headers", {}).items():
                     if key.lower() in (
                         "authorization",
@@ -356,9 +335,9 @@ def review(doc, args):
     candidate = args.get("_server_comparison", doc)
     report = validate_layout(candidate, include_specialist=False)
     profile_name = args.get("profile", "default")
-    check(profile_name in ("alper", "default", "strict", "alper-renovacao-hml"), "PROFILE_INVALID")
+    check(profile_name in ("default", "strict"), "PROFILE_INVALID")
     issues = findings(
-        candidate, base, profile_name != "default", profile_name in ("alper", "alper-renovacao-hml")
+        candidate, base, profile_name != "default"
     )
     result = {}
     if base:
@@ -380,14 +359,6 @@ def review(doc, args):
             issues.append(dict(code="STATE_REMOVED", severity="error"))
         if "allowedStates" in args and changed - set(args["allowedStates"]):
             issues.append(dict(code="SCOPE_EXCEEDED", severity="error"))
-    if profile_name == "alper-renovacao-hml":
-        check(base is not None, "COMPARISON_REQUIRED")
-        from .alper import evaluate
-        matrix = evaluate(base, candidate)
-        result["renewals"] = matrix
-        for row in matrix["checks"]:
-            if not row["passed"]:
-                issues.append(dict(state=row["state"], code=row["id"], severity="error"))
     counts = Counter(x["code"] for x in issues)
     total = sum(x["severity"] == "error" for x in issues) + report["error_count"]
     offset = args.get("findingOffset", 0)

@@ -374,7 +374,7 @@ def exercise(found,m):
         for k in paths:
             links=arcs.get(k,[])
             title=roles[k]+' '+k
-            state=dict(id=slug(k),title=title,input=False,messages=[],transitions=[])
+            state=dict(id=slug(k),title=title,input=False,messages=[],transitions=[],actions=m.get('actions',{}).get(k,[]))
             if roles[k]=='message':
                 body=[s['text'] for s in found[k].get('textRuns',[]) if s['explicit'] and
                       norm(s['name']) not in ('time','horario') and 'button' not in norm(s['name'])]
@@ -405,7 +405,11 @@ def exercise(found,m):
                 row=by_id[slug(k)]['transitions']
                 if row:ctx[variable(k)]=row[arcs[k].index(e)]['conditions'][0]['values'][0]
             expected=[slug(start)]+[slug(e['to']) for k,e in steps]
-            return dict(start=slug(start),expected_path=expected,context=ctx,
+            mocks={}
+            for sid in expected:
+                for i,a in enumerate(by_id[sid].get('actions',[])):
+                    mocks[f'{sid}:enter:{i}']=dict(status=200,body={}) if a['type']=='ProcessHttp' else dict(value='success' if a['settings']['outputVariable'].startswith('outcome') else '{}')
+            return dict(start=slug(start),expected_path=expected,context=ctx,mocks=mocks,
                 expected_reason='checkpoint' if stop else 'terminal',stop_at=slug(stop) if stop else None)
         tests=[]
         for k,steps in paths.items():
@@ -435,7 +439,9 @@ def reconcile(m,issues):
         links=m['arcs'].get(k,[])
         status='review'
         basis=m['pending'].get(k,'UNRESOLVED')
-        if reason=='START_REQUIRED' and m['starts']:
+        if kind=='api' and (reason.startswith('API_') or reason=='BIND_HTTPS_RESOURCE'):
+            basis='VERIFY_API_BINDING'
+        elif reason=='START_REQUIRED' and m['starts']:
             status,basis='inferred','separate_entries'
         elif kind=='documentation':
             status,basis='context','documentation'

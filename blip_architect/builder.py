@@ -240,7 +240,8 @@ def _normalize_spec(spec: dict) -> dict:
                     # HTTPS resources but require manual binding before publishing.
                     _check(
                         uri.startswith("https://")
-                        or (uri.startswith("{{resource.") and uri.endswith("}}")),
+                        or (uri.startswith("{{resource.") and uri.endswith("}}"))
+                        or bool(re.fullmatch(r"\{\{resource\.origin[a-f0-9]{10}\}\}/(?:[a-zA-Z0-9./_-]|\{\{encoded[a-z0-9]+\}\})+",uri) and '..' not in uri and '//' not in uri),
                         "BLIP_HTTP_ENDPOINT_MUST_BE_HTTPS_RESOURCE",
                     )
                     _check(

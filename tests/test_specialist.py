@@ -288,9 +288,10 @@ def test_api():
             },
         )
     )
-    assert call("diff", load(), _server_comparison=d, profile="alper")["counts"][
-        "RENEWALS_CONTRACT"
-    ]
+    from evaluations.legacy_case import renewal
+    assert not renewal(s["$enteringCustomActions"][-1]["settings"])
+    with pytest.raises(AnalysisError):
+        call("diff", load(), _server_comparison=d, profile="unknown")
 
 
 def test_figma_order_and_filtered_annotations():
@@ -351,7 +352,7 @@ def test_card_mismatch():
     d = load()
     s = d["flow"]["onboarding"]["$contentActions"][0]["action"]
     s["$cardContent"] = {"document": {"content": "different"}}
-    assert call("audit", d, profile="alper")["counts"]["CARD_MIRROR"]
+    assert call("audit", d, profile="strict")["counts"]["CARD_MIRROR"]
 
 
 def test_preference_invalid_status():
