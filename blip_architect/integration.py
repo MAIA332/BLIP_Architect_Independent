@@ -62,17 +62,33 @@ def spec(doc, path, verb, op):
         f = {}
         for k, v in props.items():
             typ = pointer(doc, v).get("type")
-            if not valid(k) or typ not in ("string", "integer", "number", "boolean","array","object"):
+            if not valid(k) or typ not in (
+                "string",
+                "integer",
+                "number",
+                "boolean",
+                "array",
+                "object",
+            ):
                 raise ValueError()
-            desc=pointer(doc,v)
-            if typ=="array" and desc.get("items",{}).get("type") not in ("string","integer","number","boolean"):raise ValueError()
-            if typ=="object" and desc.get("properties"):raise ValueError()
+            desc = pointer(doc, v)
+            if typ == "array" and desc.get("items", {}).get("type") not in (
+                "string",
+                "integer",
+                "number",
+                "boolean",
+            ):
+                raise ValueError()
+            if typ == "object" and desc.get("properties"):
+                raise ValueError()
             f[k] = dict(type=typ, required=k in s.get("required", []))
-            if typ=="array": f[k]["items"]=desc["items"]["type"]
-            for limit in ("minLength","maxLength"):
+            if typ == "array":
+                f[k]["items"] = desc["items"]["type"]
+            for limit in ("minLength", "maxLength"):
                 if limit in desc:
-                    if type(desc[limit])!=int or not 0<=desc[limit]<=100000:raise ValueError()
-                    f[k][limit]=desc[limit]
+                    if type(desc[limit]) != int or not 0 <= desc[limit] <= 100000:
+                        raise ValueError()
+                    f[k][limit] = desc[limit]
         return f
 
     params = []
@@ -86,14 +102,21 @@ def spec(doc, path, verb, op):
             r"[A-Za-z][\w-]{0,60}", p["name"]
         ):
             params.append([p["in"], p["name"]])
-            definition=pointer(doc,p["schema"]) if "schema" in p else p
-            rule={}
-            if definition.get("format")=="date":rule["date"]=True
+            definition = pointer(doc, p["schema"]) if "schema" in p else p
+            rule = {}
+            if definition.get("format") == "date":
+                rule["date"] = True
             if "enum" in definition:
-                values=definition["enum"]
-                if not isinstance(values,list) or not 1<=len(values)<=100 or not all(isinstance(v,str) and len(v)<=100 for v in values):raise ValueError()
-                rule["enum"]=values
-            if rule:constraints[p["name"]]=rule
+                values = definition["enum"]
+                if (
+                    not isinstance(values, list)
+                    or not 1 <= len(values) <= 100
+                    or not all(isinstance(v, str) and len(v) <= 100 for v in values)
+                ):
+                    raise ValueError()
+                rule["enum"] = values
+            if rule:
+                constraints[p["name"]] = rule
         else:
             raise ValueError()
     if "requestBody" in op:
@@ -128,7 +151,7 @@ def spec(doc, path, verb, op):
         else:
             raise ValueError()
     responses = {}
-    variants={}
+    variants = {}
     for status, res in op["responses"].items():
         if not re.fullmatch("[1-5][0-9]{2}", str(status)):
             continue
@@ -140,133 +163,44 @@ def spec(doc, path, verb, op):
             fields(schema) if schema and str(status).startswith("2") else {}
         )
         if schema and str(status).startswith("2") and "x-variants" in schema:
-            rule=schema["x-variants"]
-            props=responses[str(status)]
-            if rule["field"] not in props or not isinstance(rule["cases"],dict) or not 1<=len(rule["cases"])<=32:raise ValueError()
-            for key,keys in rule["cases"].items():
-                if not re.fullmatch(r"[a-zA-Z0-9_.-]{1,60}",key) or not isinstance(keys,list) or not set(keys)<=props.keys():raise ValueError()
-            variants[str(status)]=dict(field=rule['field'],cases=rule['cases'])
-    if not any(k.startswith("2") for k in responses) or len(responses) > 20:
-        raise ValueError()
-    return dict(body=body, params=params, auth=auth, responses=responses,variants=variants,constraints=constraints)
-
-
-def postman(doc):
-    todo = [(doc, doc.get("auth", {}))]
-    while todo:
-        row, auth = todo.pop()
-        auth = row.get("auth") or auth
-        todo.extend((i, auth) for i in row.get("item", []))
-        r = row.get("request")
-        if not isinstance(r, dict):
-            continue
-        u = r.get("url", "")
-        path = (
-            "/" + "/".join(u["path"])
-            if isinstance(u, dict) and isinstance(u.get("path"), list)
-            else urlsplit(
-                re.sub(
-                    r"^\{\{[^}]+\}\}", "", u if isinstance(u, str) else u.get("raw", "")
-                )
-            ).path
-        )
-        method = r.get("method", "").upper()
-        if not route(method, path):
-            continue
-        out = dict(
-            method=method, path=path, label=row.get("name", ""), source="Postman"
-        )
-        try:
-
-            def types(raw):
-                if not raw:
-                    return {}
-                obj = json.loads(raw)
-                if not isinstance(obj, dict) or any(
-                    not valid(k) or type(v) not in (str, int, float, bool)
-                    for k, v in obj.items()
-                ):
-                    raise ValueError()
-                return {
-                    k: dict(
-                        type={
-                            str: "string",
-                            int: "integer",
-                            float: "number",
-                            bool: "boolean",
-                        }[type(v)],
-                        required=True,
-                    )
-                    for k, v in obj.items()
-                }
-
-            if r.get("body") and r["body"].get("mode") != "raw":
-                raise ValueError()
-            kind = (r.get("auth") or auth or {}).get("type", "noauth")
-            if kind not in ("basic", "bearer", "noauth"):
-                raise ValueError()
-            params = [
-                ["header", h["key"]]
-                for h in r.get("header", [])
-                if not h.get("disabled") and h["key"].lower() != "content-type"
-            ]
-            if isinstance(u, dict):
-                params.extend(
-                    ["query", q["key"]]
-                    for q in u.get("query", [])
-                    if not q.get("disabled")
-                )
-            elif "?" in u:
-                raise ValueError()
-            if not all(
-                re.fullmatch("[A-Za-z][A-Za-z0-9_-]{0,60}", k) for _, k in params
+            rule = schema["x-variants"]
+            props = responses[str(status)]
+            if (
+                rule["field"] not in props
+                or not isinstance(rule["cases"], dict)
+                or not 1 <= len(rule["cases"]) <= 32
             ):
                 raise ValueError()
-            responses = {
-                str(e["code"]): types(e.get("body"))
-                for e in row.get("response", [])
-                if str(e.get("code", "")).startswith("2")
-            }
-            for name in re.findall(r"/:([A-Za-z][A-Za-z0-9_]*)", path):
-                params.append(["path", name])
-            if responses:
-                out.update(
-                    body=types(r.get("body", {}).get("raw")),
-                    params=params,
-                    responses=responses,
-                    auth=(
-                        {}
-                        if kind == "noauth"
-                        else {"Authorization": kind.title() + " "}
-                    ),
-                )
-        except (KeyError, ValueError, TypeError, AttributeError):
-            pass
-        yield out
+            for key, keys in rule["cases"].items():
+                if (
+                    not re.fullmatch(r"[a-zA-Z0-9_.-]{1,60}", key)
+                    or not isinstance(keys, list)
+                    or not set(keys) <= props.keys()
+                ):
+                    raise ValueError()
+            variants[str(status)] = dict(field=rule["field"], cases=rule["cases"])
+    if not any(k.startswith("2") for k in responses) or len(responses) > 20:
+        raise ValueError()
+    return dict(
+        body=body,
+        params=params,
+        auth=auth,
+        responses=responses,
+        variants=variants,
+        constraints=constraints,
+    )
 
 
 def inventory(reference, catalog):
     raw = (reference or {}).get("data", {})
     ops = []
     try:
+        from .contracts import collection, text_contracts
+
         if isinstance(raw, str):
-            for line in raw.splitlines():
-                match = re.search(
-                    r"\b(GET|HEAD|POST|PATCH|PUT|DELETE)\s+(?:https://[^/\s]+)?(/[\w./{}:-]*)",
-                    line,
-                    re.I,
-                )
-                if match:
-                    ops.append(
-                        dict(
-                            method=match[1].upper(),
-                            path=match[2],
-                            source="Texto",
-                            label=line[:160],
-                        )
-                    )
+            ops.extend(text_contracts(raw))
         elif "item" in raw:
-            ops.extend(postman(raw))
+            ops.extend(collection(raw))
         else:
             for path, item in raw.get("paths", {}).items():
                 for verb, entry in item.items():
@@ -362,7 +296,14 @@ def repair_inputs(op):
     conversions = {}
     for field, rule in op["body"].items():
         t = rule["type"]
-        example = {"object":{},"array":[], "integer": 42, "number": 7.5, "boolean": False, "string": 'a"b'}[t]
+        example = {
+            "object": {},
+            "array": [],
+            "integer": 42,
+            "number": 7.5,
+            "boolean": False,
+            "string": 'a"b',
+        }[t]
         wire = json.dumps(example) if t != "string" else example
         if type(wire) != type(example):
             decoded = json.loads(wire)
@@ -412,15 +353,21 @@ def build(node, op):
             if not valid(key):
                 raise AnalysisError("PARAM_NAME_UNSUPPORTED")
             var = "encoded" + suffix + str(index)
-            guard='if(v==null||v==="")throw Error("required");'
-            constraint=op.get("constraints",{}).get(key,{})
+            guard = 'if(v==null||v==="")throw Error("required");'
+            constraint = op.get("constraints", {}).get(key, {})
             if constraint.get("date"):
-                guard+='if(!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(v)||new Date(v).toISOString().slice(0,10)!==v)throw Error("date");'
+                guard += 'if(!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(v)||new Date(v).toISOString().slice(0,10)!==v)throw Error("date");'
             if "enum" in constraint:
-                guard+='if('+json.dumps(constraint["enum"])+'.indexOf(v)<0)throw Error("enum");' 
+                guard += (
+                    "if("
+                    + json.dumps(constraint["enum"])
+                    + '.indexOf(v)<0)throw Error("enum");'
+                )
             actions.append(
                 script(
-                    'function run(v){'+guard+'return encodeURIComponent(String(v));}',
+                    "function run(v){"
+                    + guard
+                    + "return encodeURIComponent(String(v));}",
                     [key],
                     var,
                 )
@@ -458,16 +405,37 @@ def build(node, op):
                 "boolean": "/^(true|false)$/.test(String(" + p + "))",
                 "string": "true",
                 "object": 'typeof parsed==="object"&&parsed!==null&&!Array.isArray(parsed)',
-                "array": 'Array.isArray(parsed)', 
+                "array": "Array.isArray(parsed)",
             }[kind]
-            if kind in ("object","array"):
-                if kind=="array" and body[name].get("items"):
-                    test+="&&parsed.every(function(x){return "+{"integer":"Number.isSafeInteger(x)","number":"Number.isFinite(x)","boolean":"typeof x===\"boolean\"","string":"typeof x===\"string\""}[body[name]["items"]]+";})"
-                code+='var parsed=typeof '+p+'==="string"&&'+p+'?JSON.parse('+p+'):'+p+';'
-            for field,sign in [('minLength','>='),('maxLength','<=')]:
-                if field in body[name]:test+="&&String("+p+").length"+sign+str(body[name][field])
+            if kind in ("object", "array"):
+                if kind == "array" and body[name].get("items"):
+                    test += (
+                        "&&parsed.every(function(x){return "
+                        + {
+                            "integer": "Number.isSafeInteger(x)",
+                            "number": "Number.isFinite(x)",
+                            "boolean": 'typeof x==="boolean"',
+                            "string": 'typeof x==="string"',
+                        }[body[name]["items"]]
+                        + ";})"
+                    )
+                code += (
+                    "var parsed=typeof "
+                    + p
+                    + '==="string"&&'
+                    + p
+                    + "?JSON.parse("
+                    + p
+                    + "):"
+                    + p
+                    + ";"
+                )
+            for field, sign in [("minLength", ">="), ("maxLength", "<=")]:
+                if field in body[name]:
+                    test += "&&String(" + p + ").length" + sign + str(body[name][field])
             expr = {
-                "object":"parsed","array":"parsed",
+                "object": "parsed",
+                "array": "parsed",
                 "string": "String(" + p + ")",
                 "boolean": "String(" + p + ')==="true"',
             }.get(kind, "Number(" + p + ")")
@@ -497,8 +465,8 @@ def build(node, op):
             approved_external_write=op["method"] not in ("GET", "HEAD"),
         )
     )
-    shapes={k:fields for k,fields in op["responses"].items() if k.startswith("2")}
-    code="""function run(status,body){
+    shapes = {k: fields for k, fields in op["responses"].items() if k.startswith("2")}
+    code = """function run(status,body){
     var schemas=SCHEMAS,variants=@@VARIANTS@@,s=String(status),own=Object.prototype.hasOwnProperty;
     if(s==="timeout")return "timeout";
     if(!own.call(schemas,s))return "error";
@@ -515,7 +483,9 @@ def build(node, op):
     var v=variants[s];
     if(v){var label=String(r[v.field]);if(!own.call(v.cases,label))return "invalid";
     var keys=v.cases[label];for(var i=0;i<keys.length;i++)if(r[keys[i]]==null)return "invalid";}
-    return "success";}catch(e){return "invalid";}}""".replace("SCHEMAS",json.dumps(shapes)).replace("@@VARIANTS@@",json.dumps(op.get("variants",{})))
+    return "success";}catch(e){return "invalid";}}""".replace(
+        "SCHEMAS", json.dumps(shapes)
+    ).replace("@@VARIANTS@@", json.dumps(op.get("variants", {})))
     actions.append(
         script(code, ["status" + suffix, "result" + suffix], "outcome" + suffix)
     )
@@ -608,16 +578,21 @@ def simulate(actions, op):
             "{"
             if status == "malformed"
             else {
-                k: {"object":{},"array":[],"boolean": True, "string": "mock", "integer": 1, "number": 1.1}[
-                    s["type"]
-                ]
+                k: {
+                    "object": {},
+                    "array": [],
+                    "boolean": True,
+                    "string": "mock",
+                    "integer": 1,
+                    "number": 1.1,
+                }[s["type"]]
                 for k, s in op["responses"].get(status, {}).items()
             }
         )
-        variant=op.get('variants',{}).get(code)
-        if variant and isinstance(body,dict):
-            key=next(iter(variant['cases']))
-            body[variant['field']]={'true':True,'false':False}.get(key,key)
+        variant = op.get("variants", {}).get(code)
+        if variant and isinstance(body, dict):
+            key = next(iter(variant["cases"]))
+            body[variant["field"]] = {"true": True, "false": False}.get(key, key)
         mocks = {
             "call:enter:"
             + str(i): (
@@ -654,10 +629,34 @@ def compile_bindings(config, ops):
         matrix.append(row)
         exact = [o for o in ops if signature(o) == signature(v)]
         if len(exact) != 1 or "body" not in exact[0]:
-            errors.append(k + " · Contrato ausente, ambíguo ou esquema incompatível.")
+            detail = (
+                "múltiplas declarações para a mesma rota"
+                if len(exact) > 1
+                else (
+                    (exact[0].get("issue") or "rota sem esquema completo")
+                    if exact
+                    else "rota não documentada"
+                )
+            )
+            errors.append(f"{k} · {signature(v)} · {detail}.")
+            row["issue"] = detail
             continue
         op = exact[0]
         try:
+            row["contract"] = {
+                key: op[key]
+                for key in (
+                    "line",
+                    "examples",
+                    "body",
+                    "responses",
+                    "variants",
+                    "constraints",
+                    "params",
+                    "auth",
+                )
+                if key in op
+            }
             actions, resources = build(k, op)
             cases = simulate(actions, op)
             row["repairs"] = repair_inputs(op)[1]

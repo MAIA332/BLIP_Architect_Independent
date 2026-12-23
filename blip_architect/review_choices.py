@@ -165,7 +165,11 @@ def compile_review(doc, payload):
     answers = payload["answers"]
     preview = payload.get("preview") is True
     allowed = {i["id"] for i in schema["items"]} if schema else set()
-    if not schema or not answers.keys() <= allowed or (not preview and answers.keys() != allowed):
+    if (
+        not schema
+        or not answers.keys() <= allowed
+        or (not preview and answers.keys() != allowed)
+    ):
         raise AnalysisError("REVIEW_CHANGED")
     changes = {}
     config = {}
@@ -285,7 +289,7 @@ def compile_review(doc, payload):
     if preview:
         count = sum(a.get("status") == "approved" for a in answers.values())
         summary = f"Ensaio parcial · {count}/{len(allowed)} aprovadas. {len(faults)} falhas de integração. Sem compilação ou publicação."
-    return dict(
+    result = dict(
         ok=True,
         ready_to_compile=False,
         delivery_ready=False,
@@ -300,7 +304,8 @@ def compile_review(doc, payload):
         analysis_report=dict(
             status="needs_input",
             summary=summary,
-            blockers=errors[:20] or (["Conclua as decisões para compilar."] if preview else [])
+            blockers=errors[:20]
+            or (["Conclua as decisões para compilar."] if preview else [])
             or [
                 "Homologue os vínculos e o comportamento real antes de gerar uma entrega de produção."
             ],
@@ -316,3 +321,26 @@ def compile_review(doc, payload):
             errors=errors,
         ),
     )
+
+    if trials and not errors and not preview:
+        from .delivery import export_entries, package
+
+        try:
+            documents, proofs = export_entries(found, checked, trials, matrix)
+        except AnalysisError as exc:
+            result["artifact_map"]["errors"] = [str(exc)]
+            result["analysis_report"].update(
+                summary="Falha na validação final do arquivo.", blockers=[str(exc)]
+            )
+            result["metrics"]["review_errors"] = 1
+            return result
+        trace = result["artifact_map"]
+        trace["exports"] = proofs
+        summary = (
+            f"{len(documents)} arquivos Builder gerados e validados para importação. "
+            f"{sum(len(t['tests']) for t in trials)} testes no grafo. "
+            f"{sum(len(p['setup']) for p in proofs)} configurações para conferir no Beholder em exports → setup. "
+            "Homologue condições, integrações e atendimento antes de publicar."
+        )
+        return package(documents, summary, trace, metrics=result["metrics"])
+    return result

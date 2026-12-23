@@ -540,6 +540,9 @@ async def dispatch(
     if operation == "flow/validate":
         return validate_layout(doc)
     if operation == "flow/edit":
+        if "action" in args:
+            from .maintenance import maintain
+            return maintain(doc,args)
         return faithful_edit(doc, args.get("patches", []))
     if operation == "desk/simulate":
         return simulate_desk(args)
