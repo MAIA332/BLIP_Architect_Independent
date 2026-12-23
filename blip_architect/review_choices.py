@@ -1,0 +1,151 @@
+"""Human adjudication for a single snapshot. No external effects."""
+import re
+from collections import Counter
+from .semantics import analyze,exercise,norm
+from .builder import AnalysisError
+
+LABELS={
+ 'VERIFY_QUEUE_BINDING':('Filas','Confirme a equipe de destino.'),
+ 'VERIFY_API_BINDING':('APIs','Confira método e rota. Não inclua credenciais.'),
+ 'VERIFY_RETURN_CONTEXT':('Retornos','Confirme como retomar o contexto de origem.'),
+ 'CHECK_HANDOFF_INTENT':('Atendimento','O texto oferece ou encaminha ao atendimento?'),
+ 'WIRE_ORIGIN_REQUIRED':('Trajetos','Escolha a origem desta seta ou descarte a seta sobreposta.'),
+ 'REDIRECT_TARGET_REQUIRED':('Trajetos','Selecione o destino do redirecionamento.'),
+ 'SUCCESSOR_REQUIRED':('Trajetos','Selecione a etapa seguinte ou confirme o encerramento.'),
+ 'DIRECTION_REVIEW':('Trajetos','Confirme o destino da seta.')}
+TARGETS={'SUCCESSOR_REQUIRED','DIRECTION_REVIEW','REDIRECT_TARGET_REQUIRED','WIRE_ORIGIN_REQUIRED'}
+
+
+def form(page,found,m,audit):
+    rows=[i for i in audit if i['status']=='review']
+    if not rows or not m['starts'] or len(rows)>150 or any(i['basis'] not in LABELS for i in rows):
+        return
+    roles=m['roles']
+    def label(k):
+        n=found[k]
+        return ' '.join((n.get('name','')+' · '+n.get('characters','')).split())[:125]
+    nodes={k:label(k) for k,v in roles.items() if v not in ('reference','documentation') and k not in m['aliases']}
+    items=[]
+    for r in rows:
+        k,code=r['node'],r['basis']
+        category,prompt=LABELS[code]
+        n=found[k]
+        evidence=' '.join((n.get('characters') or n.get('name','')).split())[:500]
+        before=[j for j,row in m['arcs'].items() if any(e['to']==k for e in row)]
+        binding=m['bindings'].get(k,{})
+        item=dict(id=k+'|'+r['reason'],node=k,category=category,title=prompt,evidence=evidence,
+                  basis=code,context=[j for j in before if j in nodes][:6],options={},suggestion='')
+        if code in TARGETS:
+            item['pool']='nodes'
+            item['exclude']=k
+            if code=='SUCCESSOR_REQUIRED':item['options']['@end']='Encerrar o fluxo'
+            if code=='WIRE_ORIGIN_REQUIRED':
+                item['options']['@ignore']='Ignorar seta sem origem'
+                item['pool']='origins'
+            # Suggestions are only ranked, never applied implicitly.
+            x,y,w,h=n.get('box') or [0]*4
+            words=set(norm(evidence).split())-{'para','voltar','fluxo','redirecionar','setas','de'}
+            def rank(j):
+                a,b,c,d=found[j].get('box') or [0]*4
+                dy=(y-b-d if code=='WIRE_ORIGIN_REQUIRED' else b-y-h)
+                score=abs(a+c/2-x-w/2)+abs(dy)+(400 if dy<0 else 0)
+                return score-1000*len(words.intersection(norm(label(j)).split()))
+            candidates=[j for j in nodes if j!=k and j not in before and roles[j] not in ('start','redirect') and
+                (code!='WIRE_ORIGIN_REQUIRED' or roles[j] in ('message','input','anchor','agent','action'))]
+            item['suggestions']=sorted(candidates,key=rank)[:4]
+            item['hint']='Candidatos por texto e posição. Confira o desenho antes de selecionar.'
+        elif code=='VERIFY_RETURN_CONTEXT':
+            item.update(pool='nodes',exclude=k,options={'@previous':'Retomar a etapa anterior da sessão'},suggestion='@previous')
+        elif code=='CHECK_HANDOFF_INTENT':
+            item.update(options={'offer':'Oferecer atendimento sem transferir','transfer':'Encaminhar ao atendimento humano'},suggestion='offer' if 'ofere' in norm(evidence) else '')
+        else:
+            item.update(text=True,suggestion=binding.get('queue') or
+                (binding['method']+' '+binding['path'] if binding.get('method') else ''))
+        items.append(item)
+    if len({i['id'] for i in items})!=len(items):return
+    return dict(id=page['id'],label=page['name'][:140],items=items,
+                pools=dict(nodes=nodes,origins={k:v for k,v in nodes.items() if roles[k] in ('message','input','anchor','agent','action')}))
+
+
+def compile_review(doc,payload):
+    from .design_pipeline import run,nodes
+    from .sections import scope_snapshot
+    from .semantics import reconcile
+    uid=payload['group']
+    scoped=scope_snapshot(doc,uid)
+    found,parents,*_=nodes(scoped['document'])
+    m=analyze(found,parents,scoped['graph'])
+    raw=run(scoped,dict(pipeline='plan'))['artifact_map']['issues']
+    schema=form(scoped['document']['children'][0],found,m,reconcile(m,raw))
+    answers=payload['answers']
+    if not schema or set(answers)!={i['id'] for i in schema['items']}:
+        raise AnalysisError('REVIEW_CHANGED')
+    changes={}
+    config={}
+    ignored=set()
+    ends=set()
+    errors=[]
+    for item in schema['items']:
+        k,code=item['node'],item['basis']
+        answer=answers[item['id']]
+        value=answer['value']
+        if answer.get('status')!='approved' or not value or value==k:
+            raise AnalysisError('REVIEW_INCOMPLETE')
+        if not item.get('text') and value not in item['options'] and value not in schema['pools'].get(item.get('pool'),{}):
+            raise AnalysisError('REVIEW_INVALID_CHOICE')
+        if code=='VERIFY_API_BINDING':
+            if not re.fullmatch(r'(GET|POST|HEAD|PATCH|PUT|DELETE) /[a-zA-Z0-9._/{}/:-]+',value) or '..' in value or '//' in value:
+                errors.append(k+' · Use MÉTODO /rota sem parâmetros.')
+            else:
+                method,path=value.split(' ',1)
+                config[k]=dict(method=method,path=path)
+        elif code=='VERIFY_QUEUE_BINDING':
+            if len(value)>120:errors.append(k+' · Nome de fila longo demais.')
+            config[k]=dict(queue=value)
+        elif code=='CHECK_HANDOFF_INTENT':
+            config[k]=dict(intent=value)
+            if value=='transfer':
+                ends.add(k)
+        elif value=='@previous':config[k]={'return':'previous'}
+        elif value=='@end':ends.add(k)
+        elif value=='@ignore':ignored.add(k)
+        else:
+            src,dst=(value,k) if code=='WIRE_ORIGIN_REQUIRED' else (k,value)
+            if src in changes or (src!=k and len(m['arcs'].get(src,[]))>1):
+                errors.append(src+' · Origem com saídas conflitantes.')
+            changes[src]=[dict(to=dst)]
+    if set(changes)&(ends|ignored) or any(e[0]['to'] in ignored for e in changes.values()):
+        errors.append('Conflito entre etapas encerradas, descartadas e conectadas.')
+    checked=analyze(found,parents,scoped['graph'],changes)
+    for k in ends|ignored:
+        checked['arcs'].pop(k,None)
+        checked['pending'].pop(k,None)
+        checked['roles'][k]='end' if k in ends and k not in config else 'checkpoint'
+    checked['bindings'].update(config)
+    for k,reason in checked['pending'].items():errors.append(k+' · '+reason)
+    for start in changes:
+        seen=set()
+        current=start
+        while len(checked['arcs'].get(current,[]))==1:
+            if current in seen:
+                errors.append(start+' · Ciclo sem saída na etapa '+current+'. Escolha um destino diferente.')
+                break
+            seen.add(current)
+            current=checked['arcs'][current][0]['to']
+    trials=[]
+    if not errors:
+        try:
+            trials=exercise(found,checked)
+            if not trials or len(trials)!=len(checked['starts']):errors.append('Entrada sem trajeto verificável.')
+        except AnalysisError as exc:errors.append(str(exc)[:160])
+    results=[dict(root=t['root'],states=t['validation']['state_count'],warnings=t['validation']['warning_count'],
+                  sha256=t['validation']['audit']['source_sha256'],tests=dict(Counter(x['kind'] for x in t['tests']))) for t in trials]
+    summary=(f"{schema['label']} · {len(answers)} decisões. "+('Revise os conflitos antes de recompilar.' if errors else
+        f"Compilação de ensaio validada. {len(results)} entradas, {sum(i['states'] for i in results)} estados, "
+        f"{sum(len(t['tests']) for t in trials)} testes e {sum(i['warnings'] for i in results)} avisos. "
+        "Integrações simuladas. Não houve publicação."))
+    return dict(ok=True,ready_to_compile=False,delivery_ready=False,diagnostic_only=True,effects_executed=False,
+        publication_ready=False,metrics=dict(decisions=len(answers),review_errors=len(errors),tested_entries=len(results)),
+        analysis_report=dict(status='needs_input',summary=summary,blockers=errors[:20] or
+            ['Homologue os vínculos e o comportamento real antes de gerar uma entrega de produção.']),
+        artifact_map=dict(review_groups=[schema],reviewed=answers,scope_id=uid,semantic=checked,qa=results,errors=errors))

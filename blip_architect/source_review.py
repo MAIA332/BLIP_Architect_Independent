@@ -10,6 +10,8 @@ def review(doc, result):
     import json
     trace=result['artifact_map']
     pages=[]
+    groups=[]
+    from .review_choices import form
     raw=trace['issues']
     indexed=0
     complete=0
@@ -37,6 +39,8 @@ def review(doc, result):
         edges=[dict(source=k,**edge) for k,links in m['arcs'].items() for edge in links]
         indexed+=len(edges)
         audit=reconcile(m,[i for i in raw if i['node'] in found])
+        group=form(page,found,m,audit)
+        if group:groups.append(group)
         row.update(status='analyzed',entries=m['starts'],transitions=len(edges),
                    cases=sum(bool(e.get('case')) for e in edges),
                    review=dict(Counter(i['status'] for i in audit)),
@@ -49,6 +53,8 @@ def review(doc, result):
         for row in pages:row.pop('evidence',None)
         trace['page_evidence_omitted']=True
     trace['page_analysis']=pages
+    if groups and len(json.dumps([trace,groups],ensure_ascii=False).encode())<2850000:
+        trace['review_groups']=groups
     metrics=result['metrics']
     metrics.update(pages_total=len(pages),pages_analyzed=complete,inferred_edges=indexed,
                    pages_empty=sum(p['status']=='empty' for p in pages))

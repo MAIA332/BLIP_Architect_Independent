@@ -197,6 +197,9 @@ def examples(spec):
 def run(doc, args):
     from .portable import exports
 
+    if args.get('_server_review'):
+        from .review_choices import compile_review
+        return compile_review(doc,args['_server_review'])
     if 'scope_id' in args:
         from .sections import scope_snapshot
         sub=scope_snapshot(doc,args['scope_id'])
