@@ -126,9 +126,12 @@ def test_multibot():
 
 
 def test_delivery_requires_simulated_journeys(monkeypatch):
-    assert run(design(),request())["delivery_ready"] is True
+    assert not run(design(),request())["delivery_ready"]  # {{name}} has no producer
+    complete=design()
+    complete["document"]["children"][1]["children"][0]["characters"]="Obrigado"
+    assert run(complete,request())["delivery_ready"] is True
     monkeypatch.setattr("blip_architect.design_pipeline.examples",lambda _: [])
-    assert not run(design(),dict(request(),journeys=[]))["delivery_ready"]
+    assert not run(complete,dict(request(),journeys=[]))["delivery_ready"]
     bad=request()
     bad["journeys"][0]["expected_path"]=["menu","invalid"]
-    assert not run(design(),bad).get("delivery_ready")
+    assert not run(complete,bad).get("delivery_ready")

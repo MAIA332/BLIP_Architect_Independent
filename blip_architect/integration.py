@@ -593,6 +593,8 @@ def simulate(actions, op):
         if variant and isinstance(body, dict):
             key = next(iter(variant["cases"]))
             body[variant["field"]] = {"true": True, "false": False}.get(key, key)
+        from .runtime4 import verify_contract
+        verify_contract(actions,op,code,body,outcome,routevar)
         mocks = {
             "call:enter:"
             + str(i): (

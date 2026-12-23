@@ -5,7 +5,7 @@ import json
 import regex
 import tree_sitter_javascript
 from tree_sitter import Language, Parser
-from .builder import _flow, _ALLOWED_COMPARE, _ALLOWED_HTTP_METHODS
+from .builder import AnalysisError,_flow, _ALLOWED_COMPARE, _ALLOWED_HTTP_METHODS
 from .graph import check, links
 
 JS = Language(tree_sitter_javascript.language())
@@ -170,6 +170,7 @@ def journey(doc, args):
         values = [resolve(v) for v in c["values"]]
         check(values and len(values) <= 100, "VALUES_INVALID")
         if x is None:
+            if args.get("strict"):check(False,"CONDITION_MISSING")
             return False
         if name == "notEquals":
             return all(as_text(x) != as_text(y) for y in values)
@@ -222,7 +223,7 @@ def journey(doc, args):
             simulated=True,
         )
 
-    for step in range(60):
+    for step in range(256 if args.get("strict") else 60):
         check(current in flow, "DYNAMIC_DESTINATION_INVALID")
         if trace:
             ctx["state.previous.id"] = trace[-1]
@@ -255,6 +256,11 @@ def journey(doc, args):
                     continue
                 kind, s = a["type"], a.get("settings", {})
                 key = f"{current}:{phase}:{i}"
+                if args.get("strict") and kind=="ExecuteScript":
+                    from .runtime4 import execute
+                    ctx[s["outputVariable"]]=execute(s,[lookup(v) for v in s.get("inputVariables",[])])
+                    events.append(dict(action=key,output=s["outputVariable"]))
+                    continue
                 if kind in SCRIPT | {"ProcessHttp", "ProcessCommand"} or (kind=="ForwardToAgent" and key in mocks):
                     check(key in mocks, "MOCK_REQUIRED")
                     mock = mocks[key]
@@ -303,10 +309,11 @@ def journey(doc, args):
                     )
                 else:
                     check(kind in ("TrackEvent", "SendMessage"), "ACTION_UNSUPPORTED")
-        edge = next(
-            (e for e in state["$conditionOutputs"] if active(e)),
-            state.get("$defaultOutput"),
-        )
+        try:
+            edge = next((e for e in state["$conditionOutputs"] if active(e)),state.get("$defaultOutput"))
+        except AnalysisError as error:
+            if args.get("strict"):return finish(str(error))
+            raise
         if not edge:
             if 'session_return' in args and state.get('$title','').startswith('QA CHECKPOINT redirect '):
                 destination=args['session_return']

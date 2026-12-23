@@ -616,4 +616,9 @@ def run(doc, args):
     result["untested_bots"]=sorted(set(built["flows"])-tested_bots)
     result["simulation_pending"] = bool(result["untested_bots"])
     result["delivery_ready"] = bool(checks and not result["simulation_pending"] and not issues and metrics["compiled"] == len(index) > 0 and metrics["passed"] == metrics["journeys"])
+    from .quality import audit
+    checks4=[audit({"flow":flow}) for flow in built["flows"].values()]
+    result["artifact_map"]["quality"]=checks4
+    if any(x["issues"] for x in checks4):
+        result["delivery_ready"]=False
     return {**result, **out}

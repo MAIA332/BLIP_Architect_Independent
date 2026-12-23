@@ -40,6 +40,16 @@ def pointer(path):
 def maintain(doc, args):
     before = digest(doc)
     action = args["action"]
+    if action == "diagnose":
+        from .quality import audit
+
+        data = audit(doc)
+        data.update(source=before, operation="diagnose")
+        return package(
+            [data],
+            f"Diagnóstico estrutural. {len(data['issues'])} achados para revisão. Sem certificação funcional.",
+            data,
+        )
     if action == "batch":
         steps = args.get("steps")
         require(
@@ -184,6 +194,26 @@ def maintain(doc, args):
         summary = f"Auditoria concluída. {count} ocorrências literais em {len(changes)} campos JSON. Original preservado."
         return package([trace], summary, trace, metrics=dict(occurrences=count))
     require(count and digest(updated) != before, "NO_MATCHES")
+    from .quality import audit
+    from .graph import compare
+
+    diff = compare(doc, updated, {})
+    trace.update(
+        impact=diff["impact"], impact_count=diff["impact_count"], rollback_sha256=before
+    )
+
+    def issues(x):
+        return {(e["node"], e["reason"]) for e in audit(x)["issues"]}
+
+    introduced = issues(updated) - issues(doc)
+    trace["new_issues"] = sorted(introduced)[:50]
+    require(
+        not any(
+            "Variável sem" in x or "ciclo automático" in x or "Marcador técnico" in x
+            for _, x in introduced
+        ),
+        "EDIT_REGRESSION",
+    )
     validation = validate_layout(updated)
     require(validation["ok"], "EDIT_VALIDATION_FAILED")
     trace.update(

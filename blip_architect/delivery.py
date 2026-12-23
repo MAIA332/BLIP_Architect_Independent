@@ -86,6 +86,9 @@ def api_routes(graph, matrix):
 def export_entries(found, graph, trials, matrix):
     from .journeys import journey
 
+    from .intents import interpret, lower
+
+    ir = interpret(found, graph)
     bound = api_routes(graph, matrix)
     from .design_pipeline import slug
 
@@ -153,8 +156,19 @@ def export_entries(found, graph, trials, matrix):
                     raise AnalysisError("EXPORT_BRANCH_MISMATCH")
                 variable = "route" + sid[2:]
                 use_input = role == "bus" and all(
-                    "intenção" not in e["case"].lower() for e in links
+                    e.get("basis") != "status_label"
+                    and "intenção" not in e["case"].lower()
+                    and graph["roles"].get(e["to"]) in ("message", "input")
+                    and not re.match(r"^\[(?!free text\])", e["case"], re.I)
+                    for e in links
                 )
+                if role == "bus":
+                    title = (
+                        "Resposta do usuário"
+                        if use_input
+                        else "Roteamento por contexto"
+                    )
+                    state["$title"] = f"{title} · {key}"
                 if use_input:
                     state["$contentActions"].append(_input(root, sid))
                 else:
@@ -190,7 +204,17 @@ def export_entries(found, graph, trials, matrix):
                         or len(literal) > 240
                     ):
                         raise AnalysisError("EXPORT_BRANCH_UNRESOLVED")
-                    if use_input and literal.lower() == "[free text]":
+                    if (
+                        use_input
+                        and literal.lower()
+                        in ("inesperado", "unexpected", "[free text]")
+                        and sum(
+                            (e.get("case") or "").lower()
+                            in ("inesperado", "unexpected", "[free text]")
+                            for e in links
+                        )
+                        == 1
+                    ):
                         state["$defaultOutput"] = target(ids[slug(link["to"])])
                         continue
                     condition = dict(
@@ -306,5 +330,12 @@ def export_entries(found, graph, trials, matrix):
                 nodes={lookup[k]: v for k, v in ids.items()},
             )
         )
+        proofs[-1]["exit_nodes"] = {
+            lookup[k]: v for k, v in t["validation"]["tested_exits"].items()
+        }
+        lower(exported, proofs[-1], ir, found)
+        from .bindings4 import apply
+
+        apply(exported, proofs[-1], graph.get("journey_rules", {}))
         docs.append(exported)
     return docs, proofs

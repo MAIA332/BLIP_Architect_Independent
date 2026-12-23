@@ -497,7 +497,14 @@ async def dispatch(
     if operation == "graph/edit":
         return graph.edit(doc, args)
     if operation == "graph/compare":
-        return graph.compare(doc, args["_server_comparison"], args)
+        from .quality import benchmark
+        other=args["_server_comparison"]
+        if args.get("action")=="rollback":
+            from .delivery import package,digest
+            if args.get("expected_sha256")!=digest(doc) or args.get("restore_sha256")!=digest(other) or not validate_layout(other)["ok"]:
+                raise AnalysisError("ROLLBACK_REFERENCE_CHANGED_OR_INVALID")
+            return package([other],"Cópia anterior recuperada. Sem publicação.",dict(source=digest(doc),restored=digest(other),operation="rollback"))
+        return dict(graph.compare(doc,other,args),benchmark=benchmark(doc,other))
     if operation == "flow/simulate":
         from .journeys import journey
         return journey(doc, args)
@@ -538,7 +545,12 @@ async def dispatch(
     if operation == "api/blueprint":
         return postman_to_action(doc, args.get("request_index", -1))
     if operation == "flow/validate":
-        return validate_layout(doc)
+        from .quality import audit
+        report=validate_layout(doc)
+        if report["ok"]:
+            details=audit(doc)
+            report.update(functional_issues=len(details["issues"]),functional_preview=details["issues"][:15],functional_certified=False)
+        return report
     if operation == "flow/edit":
         if "action" in args:
             from .maintenance import maintain

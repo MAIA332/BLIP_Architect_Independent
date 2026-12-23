@@ -326,6 +326,9 @@ def compile_review(doc, payload):
         from .delivery import export_entries, package
 
         try:
+            from .bindings4 import rules_for
+
+            checked["journey_rules"] = rules_for(ref, found)
             documents, proofs = export_entries(found, checked, trials, matrix)
         except AnalysisError as exc:
             result["artifact_map"]["errors"] = [str(exc)]
@@ -336,11 +339,50 @@ def compile_review(doc, payload):
             return result
         trace = result["artifact_map"]
         trace["exports"] = proofs
+        from .quality import certify
+
+        audits = [certify(doc, p) for doc, p in zip(documents, proofs)]
+        trace["quality"] = audits
+        failures = list(
+            dict.fromkeys(
+                str(e["node"]) + " · " + e["reason"]
+                for a in audits
+                for e in a["issues"]
+            )
+        )
+        failures.sort(
+            key=lambda s: (
+                "Execução interrompida" not in s,
+                "Jornada" not in s,
+                "Qual regra" not in s,
+                s,
+            )
+        )
+        gate = dict(
+            schema="quality.v1",
+            status="blocked" if failures else "passed",
+            issues=len(failures),
+            checks=sum(len(a["journeys"]) for a in audits),
+            covered=sum(a["covered"] for a in audits),
+            total=sum(a["required"] for a in audits),
+        )
+        trace["gate"] = gate
+        if failures:
+            trace["errors"] = failures
+            result["metrics"]["review_errors"] = len(failures)
+            result["quality_gate"] = gate
+            result["analysis_report"].update(
+                summary=f"Validação funcional bloqueada. {len(failures)} verificações pendentes após a revisão. Ver detalhes no Beholder em quality. Nenhum arquivo liberado.",
+                blockers=[s[:400] for s in failures[:20]],
+            )
+            return result
         summary = (
             f"{len(documents)} arquivos Builder gerados e validados para importação. "
             f"{sum(len(t['tests']) for t in trials)} testes no grafo. "
             f"{sum(len(p['setup']) for p in proofs)} configurações para conferir no Beholder em exports → setup. "
             "Homologue condições, integrações e atendimento antes de publicar."
         )
-        return package(documents, summary, trace, metrics=result["metrics"])
+        return package(
+            documents, summary, trace, metrics=result["metrics"], quality_gate=gate
+        )
     return result
