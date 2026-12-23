@@ -38,13 +38,13 @@ def sample():
     d = load()
     a = script(d)
     a.update(
-        outputVariable="filtro_data",
+        outputVariable="sample_value",
         inputVariables=["period@startDate", "period@endDate"],
         source='function run(a,b){return a+" a "+b;}',
     )
     s = d["flow"]["onboarding"]
     c = s["$contentActions"][0]["action"]
-    c["settings"]["content"] = "{{filtro_data}}"
+    c["settings"]["content"] = "{{sample_value}}"
     c["$cardContent"] = {"document": copy.deepcopy(c["settings"])}
     return d
 
@@ -70,7 +70,7 @@ def local(source, args):
 def test_plan_repairs_and_replays():
     d = sample()
     snapshot = copy.deepcopy(d)
-    meta = call("index", d, variable="filtro_data")["patterns"][0]
+    meta = call("index", d, variable="sample_value")["patterns"][0]
     data = dict(
         baseSha256=digest(d),
         allowedStates=["onboarding"],
@@ -85,8 +85,8 @@ def test_plan_repairs_and_replays():
             dict(
                 operation="renameScriptOutput",
                 stateId="onboarding",
-                **{"from": "filtro_data"},
-                to="filtroData",
+                **{"from": "sample_value"},
+                to="sampleValue",
                 expectedReferences=3,
             ),
         ],
@@ -95,8 +95,8 @@ def test_plan_repairs_and_replays():
     assert d == snapshot
     out = r["document"]
     z = script(out)
-    assert z["inputVariables"] == ["period"] and z["outputVariable"] == "filtroData"
-    assert "filtro_data" not in str(out)
+    assert z["inputVariables"] == ["period"] and z["outputVariable"] == "sampleValue"
+    assert "sample_value" not in str(out)
     assert local(z["source"], [json.dumps(dict(startDate="A", endDate="B"))]) == "A a B"
     assert local(z["source"], ["bad"]) is False
     assert call("plan", out, **data, resultSha256=r["sha256"])["replay"]
@@ -209,10 +209,10 @@ def test_compare():
 @pytest.mark.parametrize(
     "v,variant",
     [
-        ({"optin": False}, "off"),
-        ({"optin": True}, "on"),
-        ({"optin": "false", "notificationsEnabled": True}, "off"),
-        ({"notificationsEnabled": True}, "on"),
+        ({"enabled": False}, "off"),
+        ({"enabled": True}, "on"),
+        ({"enabled": "false", "subscribed": True}, "off"),
+        ({"subscribed": True}, "on"),
         ({}, "unknown"),
     ],
 )
@@ -282,14 +282,12 @@ def test_api():
         dict(
             type="ProcessHttp",
             settings={
-                "uri": "{{config.apiURL}}/api/v1/blip/renewals?cnpj=1",
+                "uri": "{{config.apiURL}}/items?limit=1",
                 "method": "GET",
                 "responseStatusVariable": "status",
             },
         )
     )
-    from evaluations.legacy_case import renewal
-    assert not renewal(s["$enteringCustomActions"][-1]["settings"])
     with pytest.raises(AnalysisError):
         call("diff", load(), _server_comparison=d, profile="unknown")
 
@@ -357,7 +355,7 @@ def test_card_mismatch():
 
 def test_preference_invalid_status():
     m = call("menu", load("menu"))["document"]
-    for v in ["{", '{"optin":true}']:
+    for v in ["{", '{"enabled":true}']:
         result = local(m["settings"]["source"], ["whatsapp", v, 503])
         assert result["messageDynamic"] == m["variants"]["unknown"]
 

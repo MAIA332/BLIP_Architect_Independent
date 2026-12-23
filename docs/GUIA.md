@@ -206,17 +206,17 @@ Aceita um export. Retorna o SHA-256 canônico do documento e até 40 registros p
 Use audit para um documento e diff para comparar a base selecionada com o artefato indicado por comparison_artifact_id. A comparação usa a versão que o Core carrega na mesma instalação. Nunca inclua _server_comparison manualmente no Studio. A página de mudanças usa offset. As ocorrências usam findingOffset em incrementos de 40. O resultado traz blocked, error_count, counts e achados com bloco e caminho. O cálculo de impacto usa arestas explícitas. Destinos dinâmicos ainda exigem simulação.
 
 ```json
-{"comparison_artifact_id":"ID_CANDIDATO","allowedStates":["consulta","resultado"],"profile":"alper"}
+{"comparison_artifact_id":"ID_CANDIDATO","allowedStates":["consulta","resultado"],"profile":"strict"}
 ```
 
-Alterar metadados do envelope, remover blocos, mover a raiz ou sair do escopo bloqueia a revisão de diferenças. As funções antigas de edição permanecem disponíveis para manutenção intencional. Em diff, só as diferenças passam pelas regras adicionais, enquanto a validação estrutural percorre o candidato. O modo alper torna estritas verificações de cartões, credenciais, handoffs, menus estáticos e GET de renovações. Diferencie avisos herdados de regressões. A análise genérica restringe @ nas entradas e sublinhado nos retornos de scripts. Um nome legado com inicial maiúscula gera revisão. A comparação estrita também trata novos retornos fora de lowerCamelCase como erro.
+Alterar metadados do envelope, remover blocos, mover a raiz ou sair do escopo bloqueia a revisão de diferenças. As funções antigas de edição permanecem disponíveis para manutenção intencional. Em diff, só as diferenças passam pelas regras adicionais, enquanto a validação estrutural percorre o candidato. O perfil strict reforça a verificação das alterações. Diferencie avisos herdados de regressões. A análise genérica restringe @ nas entradas e sublinhado nos retornos de scripts. Um nome legado com inicial maiúscula gera revisão. A comparação estrita também trata novos retornos fora de lowerCamelCase como erro.
 
 ### specialist.plan
 
 Use o hash canônico da base de specialist.index e uma lista explícita de blocos. Até 80 operações e 200 IDs em uma transação local. O resultado é um novo documento. Para repetir sobre a saída, mantenha a base e informe resultSha256 com o hash da saída já conferida. Nesse caso o adaptador valida o hash e reconhece o resultado sem aplicar de novo. Uma operação que falha não retorna um artefato parcial.
 
 ```json
-{"baseSha256":"HASH_DA_BASE","allowedStates":["resultado"],"profile":"alper","operations":[{"stateId":"resultado","operation":"renameScriptOutput","from":"filtro_data","to":"filtroData","expectedReferences":4}]}
+{"baseSha256":"HASH_DA_BASE","allowedStates":["resultado"],"profile":"strict","operations":[{"stateId":"resultado","operation":"renameScriptOutput","from":"sample_value","to":"sampleValue","expectedReferences":4}]}
 ```
 
 - renameScriptOutput exige um produtor, ausência de colisão e quantidade exata de referências. Inclua no escopo os consumidores. Atualiza títulos, variáveis, mensagens e espelhos. Referências ambíguas em código, ações globais ou campos opacos exigem revisão.
@@ -240,9 +240,9 @@ O exemplo funciona com examples/builder-reference.json. text verifica igualdade 
 
 channel recebe mensagem interativa já renderizada ou seleção LIME imediata. Use expected para comparação exata com a referência aprovada. Inspeciona corpo, quantidade de seções, títulos, descrições, respostas e IDs. Usa contagem conservadora em unidades UTF-16, incluindo símbolos compostos. O resultado é específico à mensagem. Uma validação do export estático não consegue conferir o conteúdo criado em tempo de execução.
 
-menu recebe o artefato examples/menu.json ou equivalente, com a lista base sem Comunicações e as linhas on e off. Produz um artefato de configuração com settings para ExecuteScript e variants para revisão. Mantenha a ação HTTP de preferência antes do script. Mapeie contactSource, menuPreferenceBody e menuPreferenceCode na ordem indicada. Faça o vínculo de saída partnerMenuMessage com SendRawMessage usando {{partnerMenuMessage@mimeType}} e {{partnerMenuMessage@messageDynamic}}. Esse artefato é um modelo de ação, não um export de bot completo.
+menu recebe a estrutura de examples/menu.json. Em communication defina as linhas on e off, o título section, os campos booleanos fields em ordem de prioridade e a variável output. Os padrões são enabled e menuMessage.
 
-O script usa optin, com fallback para notificationsEnabled se ausente ou nulo. Um 200 válido seleciona o rótulo. Falha ou preferência desconhecida omite a seção. A consulta de preferência não realiza adesão. Configure separadamente a confirmação, roteando descadastro antes de cadastro e a intenção específica antes de “extrato”. Valide o retorno textual e numérico em cada canal.
+Sem preferência reconhecida a seção é omitida. Ao atualizar modelos antigos, declare explicitamente os campos e a variável de saída utilizados no fluxo.
 
 ### specialist.suite
 
@@ -257,31 +257,6 @@ Use examples/builder-reference.json. Um caso divergente faz a suíte falhar e ma
 ### Critérios de liberação
 
 Registre SHA da base e do candidato, mudanças, matriz de requisitos, testes, ressalvas e restauração. Não avance com erro de escopo, destino quebrado ou falha crítica de consentimento. A operação publish.stage revalida o fluxo e compara as alterações com o rascunho antes da gravação. Os relatórios de jornada e requisitos são evidências para a aprovação do operador. Não há publicação automática nem treinamento automático com dados privados.
-
-## Alper Network • Homologação do extrato de renovação
-
-Esta seção usa o estudo do guia “Como criar um especialista BLIP”, de 14/12/2026, especialmente as seções 02, 07, 08 e 09. O perfil de regressão exige os IDs dos blocos desse bot. Para outro cliente use instalação separada e o perfil default ou strict.
-
-1. Sincronize o commit do plugin 2.6.0, confira o adaptador gerenciado e publique a versão. Ative para Work e selecione ou crie uma instalação exclusiva de homologação. A comparação local dispensa chaves do bot.
-2. No painel do especialista envie separadamente os arquivos alperprincipalhml(1).json e alperprincipalhml_renovacao_camelCase.json como artefatos JSON privados da instalação. Identifique o original de 156 blocos e o candidato de 165. Não coloque os exports no repositório.
-3. Selecione **Revisar impacto e regras entre versões** (specialist.diff). Informe o original como artefato principal, o candidato na comparação e o argumento profile com o valor alper-renovacao-hml. A comparação usa os IDs internos, mesmo quando vários blocos têm a mesma numeração.
-4. No Work2 use um projeto de homologação com snapshot pronto e modo comum. Digite a menção abaixo, escolha o cliente, a base e o segundo artefato. Só autorize o par necessário. Se a missão exigir alteração no repositório, peça um relatório em arquivo e testes sobre dados sintéticos. Operações externas não são permitidas nesse fluxo.
-
-> @blip-architect Compare a base e o candidato de renovação da Alper Network HML com specialist.diff e profile alper-renovacao-hml. Confira a matriz renewals, o escopo, os erros e os avisos. Registre evidências sanitizadas em docs/renovacao-hml.md. Não publique e não registre URLs assinadas.
-
-**Leitura do resultado**. Confira renewals.checks e os campos de origem, estado, condição esperada e aprovação. O caso esperado mantém 152 estados sem mudanças, altera quatro, acrescenta nove e remove zero. As verificações estáticas usam os nomes e convenções destes scripts. As simulações percorrem as saídas reais com resultados de script e HTTP controlados. Uma divergência de forma requer revisão. O teste não interpreta o JavaScript do cliente e não comprova sua execução na plataforma.
-
-Para reproduzir no repositório independente, com as dependências de pyproject.toml instaladas, execute em um terminal com acesso aos arquivos privados.
-
-```bash
-python homologar_renovacao.py "alperprincipalhml(1).json" "alperprincipalhml_renovacao_camelCase.json"
-```
-
-O código de saída 1 indica bloqueio pelo validador. O registro de referência em evaluations/alper-hml-evidencia.json utiliza hashes de JSON canônico. Eles podem diferir dos hashes binários da interface. O perfil alper-renovacao-hml é deliberadamente específico para o escopo dessa entrega. Em ajustes posteriores use specialist.plan com a base atual, hash canônico e estados autorizados, e compare a saída com profile alper. Revise mudanças no envelope, campos espelhados e rotas dinâmicas.
-
-**Postman**. Para estudar a coleção inteira use um artefato separado, sem segredos reais, e a operação postman.catalog com offset 0. Continue pelo next_offset até null. Os índices para api.blueprint começam em zero. A criação de uma ação exige revisar corpo, método do comando interno, permissão, destino e variáveis por cliente. O transporte POST por si só não distingue leitura de escrita. Uma ferramenta HTTP genérica não reproduz automaticamente os comandos do Builder.
-
-**Antes de liberar**. Teste em HML as datas nos limites do ano e em 29 de fevereiro, optin verdadeiro e falso, PDF válido e expirado, domínio autorizado e preservação de URL assinada. Confira autenticação, atendimento, transições do agente e consentimento no canal. Registre evidências sem dados pessoais. Guarde o export anterior e valide a restauração em rascunho isolado. Nenhuma destas verificações autoriza publicação.
 
 ## Piloto REST com BLIP Architect 2.6.0
 

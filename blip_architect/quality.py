@@ -233,7 +233,9 @@ def certify(doc, proof):
                 {
                     "contact.identity": "test@example.invalid",
                     "contact.name": "Test",
-                    "contact.phoneNumber": "11999998888",
+                    "contact.phoneNumber": proof.get("test_area_code", "00")
+                    + "9"
+                    + "0" * 8,
                     "input.message.id": "example",
                     "calendar.datetime": "2024-01-01T00:00:00Z",
                 }
@@ -309,7 +311,13 @@ def certify(doc, proof):
         if reason == "abandoned" and path and attempt not in attempted:
             queue.append((inputs + ["sample"], scenario))
             if scenario.get("without_phone"):
-                queue.append((inputs + ["11988887777"], scenario))
+                queue.append(
+                    (
+                        inputs
+                        + [proof.get("test_area_code", "00") + "9" + "0" * 7 + "1"],
+                        scenario,
+                    )
+                )
             attempted.add(attempt)
             candidates = [flow[path[-1]]]
             default = (flow[path[-1]].get("$defaultOutput") or {}).get("stateId")

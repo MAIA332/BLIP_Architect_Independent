@@ -1,10 +1,45 @@
 {
- "payload":{"recipient_type":"individual","type":"interactive","interactive":{
- "type":"list","body":{"text":"Como posso te ajudar hoje?"},
- "action":{"button":"Conferir opções","sections":[
- {"title":"Dicas e materiais","rows":[{"id":"1","title":"Oportunidade"},{"id":"2","title":"Comissões e Pagamentos"},{"id":"3","title":"Sobre a parceria"},{"id":"4","title":"Como vender","description":"Materiais de apoio, pílulas de conhecimento e vídeos dos nossos produtos"}]},
- {"title":"Gestão financeira","rows":[{"id":"5","title":"Financeiro"}]},
- {"title":"Apólices","rows":[{"id":"6","title":"Extrato de renovação"}]}
- ]}}},
- "communication":{"on":{"id":"7","title":"Descadastrar novidades"},"off":{"id":"7","title":"Receber novidades"}}
+  "payload": {
+    "recipient_type": "individual",
+    "type": "interactive",
+    "interactive": {
+      "type": "list",
+      "body": {
+        "text": "Como posso te ajudar hoje?"
+      },
+      "action": {
+        "button": "Conferir opções",
+        "sections": [
+          {
+            "title": "Serviços",
+            "rows": [
+              {
+                "id": "1",
+                "title": "Ajuda"
+              },
+              {
+                "id": "2",
+                "title": "Meu cadastro"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "communication": {
+    "on": {
+      "id": "7",
+      "title": "Desativar alertas"
+    },
+    "off": {
+      "id": "7",
+      "title": "Ativar alertas"
+    },
+    "fields": [
+      "enabled",
+      "subscribed"
+    ],
+    "section": "Alertas"
+  }
 }

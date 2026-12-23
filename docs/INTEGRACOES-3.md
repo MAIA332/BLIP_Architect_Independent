@@ -50,7 +50,7 @@ O gerador cria ProcessHttp e ExecuteScript para GET, HEAD, POST, PUT, PATCH e DE
 
 O validador testa a estrutura Builder e a sintaxe dos scripts. A simulação local injeta respostas e valores de scripts. Verifica caminhos de sucesso, respostas de erro, timeout e conteúdo inválido. Os testes com Node reproduzem scripts gerados a partir de exemplos sintéticos. A correção automática limita-se a diferenças de tipo demonstráveis no transporte de entradas escalares. Conversões ambíguas, conflitos entre blocos, regras de negócio e vínculo de variáveis externas requerem revisão. Não há envio HTTP ao cliente, criação remota, autorização de rede ou publicação.
 
-Os perfis ativos são default e strict. A matriz histórica de homologação foi isolada em evaluations/legacy_case.py para uso local por homologar_renovacao.py. Migre automações antigas que usavam nomes próprios de perfil antes de mudar de versão.
+Os perfis ativos são default e strict. Teste seus casos de negócio fora da distribuição.
 
 ## Teste
 

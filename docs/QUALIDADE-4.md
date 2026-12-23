@@ -1,6 +1,6 @@
-# BLIP Architect 4.1.0 · homologação local
+# BLIP Architect 4.2.0 · homologação local
 
-Aplique o diferencial na raiz do plugin 4.0.0. Use o Work2 com suporte a referências pareadas. Publique a versão do plugin e selecione-a no cliente. Missões antigas ficam na versão fixada. Preserve o desenho original para recuperar decisões compatíveis.
+Aplique o diferencial na raiz do plugin 4.1.0. Use o Work2 com suporte a referências pareadas. Publique a versão do plugin e selecione-a no cliente. Missões antigas ficam na versão fixada. Preserve o desenho original para recuperar decisões compatíveis.
 
 ## Referência e validação
 
@@ -45,3 +45,9 @@ capture cria SetVariable na saída de um bloco que espera entrada. branch usa os
 ## Verificação local
 
 Com o ambiente de desenvolvimento instalado, execute `python -m pytest -q`. O teste de uma regra com dois destinos verifica captura, tracking e ambas as saídas. Entradas ambíguas não devem ser certificadas. Faça importação em ambiente de homologação separado antes de qualquer uso real.
+
+## Reutilização entre clientes
+
+O contrato e o export são específicos da instalação. Caminhos HTTP concorrem apenas com o mesmo método e caminho completo. Em caso de múltiplas origens, as projeções ficam pendentes. Uma captura só é reutilizada quando a variável possui origem inequívoca no input. Perguntas de cardinalidade dependem de um único campo de coleção compatível. As heurísticas de idioma, calendário e formato regional não cobrem todas as línguas e convenções.
+
+Para menus, configure communication.fields com os nomes reais de preferência em ordem de prioridade, communication.output com o nome da variável esperada pelo bot e communication.section com o título da seção. Os padrões são enabled, menuMessage e Preferências. Revise esses campos ao migrar modelos antigos. Os scripts já importados permanecem intactos.

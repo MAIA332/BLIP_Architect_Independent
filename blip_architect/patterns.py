@@ -46,8 +46,7 @@ def whole_inputs(state, op):
     source = re.sub(
         r"\bfunction\s+run\s*\(", "function blipOriginalRun(", source, count=1
     )
-    z["source"] = (
-        """function run(%s) {
+    z["source"] = """function run(%s) {
     function readField(raw, path) {
         var obj = typeof raw === "string" ? JSON.parse(raw) : raw;
         var parts = path.split(".");
@@ -61,10 +60,7 @@ def whole_inputs(state, op):
     try { return blipOriginalRun(%s); }
     catch (e) { return false; }
 }
-"""
-        % (", ".join("v" + str(i) for i in range(len(roots))), ", ".join(values))
-        + source
-    )
+""" % (", ".join("v" + str(i) for i in range(len(roots))), ", ".join(values)) + source
     z["inputVariables"] = roots
 
 
@@ -73,6 +69,28 @@ def build_menu(doc, args):
     from .specialist import wa
     from copy import deepcopy
 
+    pref = doc["communication"]
+    fields = pref.get("fields", ["enabled"])
+    check(
+        isinstance(fields, list)
+        and 1 <= len(fields) <= 12
+        and all(
+            isinstance(v, str) and re.fullmatch("[A-Za-z][A-Za-z0-9_]{0,63}", v)
+            for v in fields
+        ),
+        "PREFERENCE_FIELDS",
+    )
+    output = pref.get("output", "menuMessage")
+    check(
+        isinstance(output, str) and re.fullmatch("[a-zA-Z][a-zA-Z0-9_]{0,63}", output),
+        "PREFERENCE_OUTPUT",
+    )
+    check(
+        pref["on"]["title"].strip()
+        and pref["off"]["title"].strip()
+        and pref["on"]["title"] != pref["off"]["title"],
+        "PREFERENCE_LABEL",
+    )
     variants = {}
     for flag in ("on", "off", "unknown"):
         payload = deepcopy(doc["payload"])
@@ -84,12 +102,9 @@ def build_menu(doc, args):
         )
         if flag != "unknown":
             row = deepcopy(doc["communication"][flag])
-            check(
-                row["title"]
-                == ("Descadastrar novidades" if flag == "on" else "Receber novidades"),
-                "PREFERENCE_LABEL",
+            sections.append(
+                {"title": pref.get("section", "Preferências"), "rows": [row]}
             )
-            sections.append({"title": "Comunicações", "rows": [row]})
         check(not wa(payload), "WHATSAPP_INVALID")
         variants[flag] = payload
     code = """function run(contactSource, raw, status) {
@@ -98,8 +113,12 @@ def build_menu(doc, args):
     try {
         var p = typeof raw === "string" ? JSON.parse(raw) : raw;
         if (String(status) === "200" && p && typeof p === "object") {
-            var v = p.optin;
-            if (v === undefined || v === null) v = p.notificationsEnabled;
+            var keys = %s, v;
+            for (var n=0;n<keys.length;n++) {
+                if (Object.prototype.hasOwnProperty.call(p,keys[n]) && p[keys[n]]!=null) {
+                    v=p[keys[n]];break;
+                }
+            }
             if (typeof v === "string") v = v.trim().toLowerCase();
             if (v === true || v === "true") chosen = "on";
             if (v === false || v === "false") chosen = "off";
@@ -117,13 +136,16 @@ def build_menu(doc, args):
     }
     return {mimeType:"application/vnd.lime.select+json", messageDynamic:{
         text:menu.interactive.body.text, scope:"immediate", options:options, limitMenu:false}};
-}""" % json.dumps(variants, ensure_ascii=True, separators=(",", ":"))
+}""" % (
+        json.dumps(variants, ensure_ascii=True, separators=(",", ":")),
+        json.dumps(fields),
+    )
     check(len(code) <= 100000, "MENU_TOO_LARGE")
     settings = {
         "function": "run",
         "source": code,
         "inputVariables": ["contactSource", "menuPreferenceBody", "menuPreferenceCode"],
-        "outputVariable": "partnerMenuMessage",
+        "outputVariable": output,
         "LocalTimeZoneEnabled": False,
     }
     return dict(

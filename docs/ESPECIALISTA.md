@@ -11,17 +11,17 @@ Aceita um export. Retorna o SHA-256 canônico do documento e até 40 registros p
 Use audit para um documento e diff para comparar a base selecionada com o artefato indicado por comparison_artifact_id. A comparação usa a versão que o Core carrega na mesma instalação. Nunca inclua _server_comparison manualmente no Studio. A página de mudanças usa offset. As ocorrências usam findingOffset em incrementos de 40. O resultado traz blocked, error_count, counts e achados com bloco e caminho. O cálculo de impacto usa arestas explícitas. Destinos dinâmicos ainda exigem simulação.
 
 ```json
-{"comparison_artifact_id":"ID_CANDIDATO","allowedStates":["consulta","resultado"],"profile":"alper"}
+{"comparison_artifact_id":"ID_CANDIDATO","allowedStates":["consulta","resultado"],"profile":"strict"}
 ```
 
-Alterar metadados do envelope, remover blocos, mover a raiz ou sair do escopo bloqueia a revisão de diferenças. As funções antigas de edição permanecem disponíveis para manutenção intencional. Em diff, só as diferenças passam pelas regras adicionais, enquanto a validação estrutural percorre o candidato. O modo alper torna estritas verificações de cartões, credenciais, handoffs, menus estáticos e GET de renovações. Diferencie avisos herdados de regressões. A análise genérica restringe @ nas entradas e sublinhado nos retornos de scripts. Um nome legado com inicial maiúscula gera revisão. A comparação estrita também trata novos retornos fora de lowerCamelCase como erro.
+Alterar metadados do envelope, remover blocos, mover a raiz ou sair do escopo bloqueia a revisão de diferenças. As funções antigas de edição permanecem disponíveis para manutenção intencional. Em diff, só as diferenças passam pelas regras adicionais, enquanto a validação estrutural percorre o candidato. O perfil strict reforça a verificação das alterações. Diferencie avisos herdados de regressões. A análise genérica restringe @ nas entradas e sublinhado nos retornos de scripts. Um nome legado com inicial maiúscula gera revisão. A comparação estrita também trata novos retornos fora de lowerCamelCase como erro.
 
 ### specialist.plan
 
 Use o hash canônico da base de specialist.index e uma lista explícita de blocos. Até 80 operações e 200 IDs em uma transação local. O resultado é um novo documento. Para repetir sobre a saída, mantenha a base e informe resultSha256 com o hash da saída já conferida. Nesse caso o adaptador valida o hash e reconhece o resultado sem aplicar de novo. Uma operação que falha não retorna um artefato parcial.
 
 ```json
-{"baseSha256":"HASH_DA_BASE","allowedStates":["resultado"],"profile":"alper","operations":[{"stateId":"resultado","operation":"renameScriptOutput","from":"filtro_data","to":"filtroData","expectedReferences":4}]}
+{"baseSha256":"HASH_DA_BASE","allowedStates":["resultado"],"profile":"strict","operations":[{"stateId":"resultado","operation":"renameScriptOutput","from":"sample_value","to":"sampleValue","expectedReferences":4}]}
 ```
 
 - renameScriptOutput exige um produtor, ausência de colisão e quantidade exata de referências. Inclua no escopo os consumidores. Atualiza títulos, variáveis, mensagens e espelhos. Referências ambíguas em código, ações globais ou campos opacos exigem revisão.
@@ -45,9 +45,9 @@ O exemplo funciona com examples/builder-reference.json. text verifica igualdade 
 
 channel recebe mensagem interativa já renderizada ou seleção LIME imediata. Use expected para comparação exata com a referência aprovada. Inspeciona corpo, quantidade de seções, títulos, descrições, respostas e IDs. Usa contagem conservadora em unidades UTF-16, incluindo símbolos compostos. O resultado é específico à mensagem. Uma validação do export estático não consegue conferir o conteúdo criado em tempo de execução.
 
-menu recebe o artefato examples/menu.json ou equivalente, com a lista base sem Comunicações e as linhas on e off. Produz um artefato de configuração com settings para ExecuteScript e variants para revisão. Mantenha a ação HTTP de preferência antes do script. Mapeie contactSource, menuPreferenceBody e menuPreferenceCode na ordem indicada. Faça o vínculo de saída partnerMenuMessage com SendRawMessage usando {{partnerMenuMessage@mimeType}} e {{partnerMenuMessage@messageDynamic}}. Esse artefato é um modelo de ação, não um export de bot completo.
+menu recebe a estrutura de examples/menu.json. Em communication defina as linhas on e off, o título section, os campos booleanos fields em ordem de prioridade e a variável output. Os padrões são enabled e menuMessage.
 
-O script usa optin, com fallback para notificationsEnabled se ausente ou nulo. Um 200 válido seleciona o rótulo. Falha ou preferência desconhecida omite a seção. A consulta de preferência não realiza adesão. Configure separadamente a confirmação, roteando descadastro antes de cadastro e a intenção específica antes de “extrato”. Valide o retorno textual e numérico em cada canal.
+Sem preferência reconhecida a seção é omitida. Ao atualizar modelos antigos, declare explicitamente os campos e a variável de saída utilizados no fluxo.
 
 ### specialist.suite
 

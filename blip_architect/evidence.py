@@ -116,6 +116,91 @@ def learn_phone(flow):
     return next(iter(options)) if len(options) == 1 else None
 
 
+def operation_actions(human, operation):
+    """Exact HTTP operation only. A suffix match could borrow unrelated bindings."""
+    verb, path = operation.split(" ", 1)
+    origins = set()
+    matches = []
+    for h in human.values():
+        for act in actions(h):
+            cfg = act.get("settings", {})
+            if act.get("type") != "ProcessHttp" or cfg.get("method") != verb:
+                continue
+            uri = cfg.get("uri", "")
+            if not isinstance(uri, str):
+                continue
+            base = uri.partition("?")[0]
+            prefix = re.match(r"^(?:https?://[^/?#]+|\{\{[a-zA-Z][\w.]*\}\})", base)
+            host = prefix[0] if prefix else ""
+            if base[len(host) :] != path:
+                continue
+            origins.add(host)
+            matches.append(act)
+    return matches if len(origins) == 1 else []
+
+
+def input_field(human, row, seen):
+    # Only accept a unique request field fed solely by a captured input.
+    sources = defaultdict(set)
+    for h in human.values():
+        for a in actions(h):
+            cfg = a.get("settings", {})
+            if a.get("type") == "SetVariable":
+                sources[cfg.get("variable")].add(str(cfg.get("value")))
+            elif cfg.get("outputVariable"):
+                sources[cfg["outputVariable"]].add(None)
+    candidates = []
+    for name in row["inputs"]:
+        refs = seen.get(name, set())
+        if len(refs) != 1 or not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]*", name):
+            continue
+        v = next(iter(refs))
+        match = re.fullmatch(r"\{\{([a-zA-Z]\w*)\}\}", v)
+        if (
+            v == "{{input.content}}"
+            or match
+            and sources[match[1]] == {"{{input.content}}"}
+        ):
+            candidates.append(name)
+    return candidates[0] if len(candidates) == 1 else None
+
+
+def array_field(label, api):
+    # Match singularity questions to a unique typed field, independent of spelling.
+    if not re.search(
+        r"\b(?:apenas (?:um|uma)|somente (?:um|uma)|only one|single|exactly one)\b",
+        label,
+    ):
+        return None
+    words = set(label.replace("e mail", "email").split()) - {
+        "apenas",
+        "somente",
+        "single",
+        "exactly",
+        "only",
+        "one",
+        "uma",
+        "validacao",
+        "dados",
+        "usuario",
+        "retorno",
+        "array",
+        "api",
+    }
+    matches = set()
+    for sid, row in api.items():
+        for schema in row["contract"]["responses"].values():
+            for field, spec in schema.items():
+                if spec.get("type") != "array":
+                    continue
+                tokens = norm(re.sub(r"([a-z])([A-Z])", r"\1 \2", field)).split()
+                if any(
+                    len(w) >= 3 and (w in tokens or w + "s" in tokens) for w in words
+                ):
+                    matches.add((sid, field))
+    return next(iter(matches)) if len(matches) == 1 else None
+
+
 def automate(doc, proof, ref, rows, found):
     example = ref.get("example") or {}
     human = example.get("flow", {})
@@ -186,6 +271,8 @@ def automate(doc, proof, ref, rows, found):
     api = {by_node[r["node"]]: r for r in rows if r["node"] in by_node}
     offset = ref.get("utc_minutes")
     codes = learn_phone(human)
+    if codes:
+        proof["test_area_code"] = codes[0]
     if human:
         proof["example_sha256"] = digest(example)
     for i, s in flow.items():
@@ -396,29 +483,25 @@ def automate(doc, proof, ref, rows, found):
                 ]
             record(k, "score_ranges", dict(labels=literals))
     # Only compile safe platform bindings confirmed by the same method, path and field.
+    captured = {}
+    phone_targets = set()
     for i, row in api.items():
         s = flow[i]
         verb, path = row["operation"].split(" ", 1)
         seen = defaultdict(set)
-        for h in human.values():
-            for a in actions(h):
-                cfg = a.get("settings", {})
-                if a.get("type") != "ProcessHttp" or cfg.get("method") != verb:
-                    continue
-                uri = cfg.get("uri", "")
-                if not isinstance(uri, str) or not uri.partition("?")[0].endswith(path):
-                    continue
-                try:
-                    body = json.loads(cfg.get("body") or "{}")
-                except (ValueError, TypeError):
-                    continue
-                if not isinstance(body, dict):
-                    continue
-                for field, v in list(body.items()) + re.findall(
-                    r"[?&](\w+)=([^&]+)", uri
-                ):
-                    if isinstance(v, str):
-                        seen[field].add(v)
+        for a in operation_actions(human, row["operation"]):
+            cfg = a["settings"]
+            uri = cfg["uri"]
+            try:
+                body = json.loads(cfg.get("body") or "{}")
+            except (ValueError, TypeError):
+                continue
+            if not isinstance(body, dict):
+                continue
+            for field, v in list(body.items()) + re.findall(r"[?&](\w+)=([^&]+)", uri):
+                if isinstance(v, str):
+                    seen[field].add(v)
+        captured[i] = input_field(human, row, seen)
         required = {k for k, v in row["contract"]["body"].items() if v.get("required")}
         fields = set(row["inputs"]) | {v for _, v in row["parameters"]}
         bindings = {}
@@ -441,6 +524,8 @@ def automate(doc, proof, ref, rows, found):
         proof.setdefault("optional_inputs", {})[i] = sorted(
             set(row["inputs"]) - required
         )
+        if any("{{contact.phoneNumber}}" in value for value in bindings.values()):
+            phone_targets.add(i)
         if bindings:
             for field, v in sorted(bindings.items(), reverse=True):
                 s["$enteringCustomActions"].insert(
@@ -534,24 +619,19 @@ def automate(doc, proof, ref, rows, found):
         if method != "POST":
             continue
         guards = set()
-        for h in human.values():
-            for a in actions(h):
-                cfg = a.get("settings", {})
-                if (
-                    a.get("type") != "ProcessHttp"
-                    or cfg.get("method") != method
-                    or not str(cfg.get("uri", "")).partition("?")[0].endswith(path)
-                ):
-                    continue
-                cs = a.get("conditions", [])
-                if (
-                    len(cs) == 1
-                    and cs[0].get("comparison") == "notEquals"
-                    and cs[0].get("values") == ["false"]
-                ):
-                    guards.add(cs[0].get("variable", "").partition("@")[2])
-        if len(guards) != 1 or not re.fullmatch(
-            r"[a-zA-Z][a-zA-Z0-9_]*Required", next(iter(guards)), re.I
+        matched = operation_actions(human, row["operation"])
+        for a in matched:
+            cs = a.get("conditions", [])
+            if (
+                len(cs) == 1
+                and cs[0].get("comparison") == "notEquals"
+                and cs[0].get("values") == ["false"]
+            ):
+                guards.add(cs[0].get("variable", "").partition("@")[2])
+        if (
+            len(matched) != 1
+            or len(guards) != 1
+            or not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]*", next(iter(guards)), re.I)
         ):
             continue
         flag = next(iter(guards))
@@ -638,14 +718,10 @@ def automate(doc, proof, ref, rows, found):
         if not edges and waits(s):
             next_id = (s.get("$defaultOutput") or {}).get("stateId")
             row = api.get(next_id)
-            if (
-                row
-                and "code" in row["inputs"]
-                and "challengeId" in row["inputs"]
-                and any("otp" in norm(h.get("$title", "")) for h in human.values())
-            ):
-                assign(s, "code", "{{input.content}}", True)
-                record(k, "challenge_input", dict(target=row["node"]))
+            field = captured.get(next_id)
+            if row and field:
+                assign(s, field, "{{input.content}}", True)
+                record(k, "request_input", dict(target=row["node"], field=field))
         if len(edges) != 2 or not all(
             len(e["conditions"]) == 1
             and e["conditions"][0].get("variable", "").startswith("route")
@@ -660,7 +736,7 @@ def automate(doc, proof, ref, rows, found):
             "telefone disponivel no canal" in label
             and codes
             and yes["stateId"] in api
-            and "phoneNumber" in api[yes["stateId"]]["inputs"]
+            and yes["stateId"] in phone_targets
         ):
             yes["conditions"] = [condition("contact.phoneNumber", None, "exists")]
             no["conditions"] = [condition("contact.phoneNumber", None, "notExists")]
@@ -689,32 +765,23 @@ def automate(doc, proof, ref, rows, found):
                         dict(phoneNumber="{{phoneNumber}}", extras={}),
                     )
                     st["$enteringCustomActions"][-1]["conditions"] = valid["conditions"]
-        if "apenas um e mail" in label:
-            producers = [
-                (sid, r)
-                for sid, r in api.items()
-                if any(
-                    body.get("emailHint", {}).get("type") == "array"
-                    for body in r["contract"]["responses"].values()
-                )
+        pair = array_field(label, api)
+        if pair:
+            producer, field = pair
+            outs = [
+                x for x in api[producer]["outputs"] if x.lower().endswith(field.lower())
             ]
-            if len(producers) == 1:
-                outs = [
-                    x
-                    for x in producers[0][1]["outputs"]
-                    if x.lower().endswith("emailhint")
-                ]
-                if len(outs) == 1:
-                    var = "single" + digest(k)[:12]
-                    script(
-                        s,
-                        var,
-                        outs,
-                        'function run(v){try{var x=typeof v==="string"?JSON.parse(v):v;return Array.isArray(x)&&x.length?String(x.length===1):"missing"}catch(e){return "missing"}}',
-                    )
-                    yes["conditions"] = [condition(var, "true")]
-                    no["conditions"] = [condition(var, "false")]
-                    record(k, "array_size", dict(field="emailHint"))
+            if len(outs) == 1:
+                var = "single" + digest(k)[:12]
+                script(
+                    s,
+                    var,
+                    outs,
+                    'function run(v){try{var x=typeof v==="string"?JSON.parse(v):v;return Array.isArray(x)&&x.length?String(x.length===1):"missing"}catch(e){return "missing"}}',
+                )
+                yes["conditions"] = [condition(var, "true")]
+                no["conditions"] = [condition(var, "false")]
+                record(k, "array_size", dict(field=field))
     # Bind menu continuations and input capture only when there is a unique successor.
     from .builder import _input
 
