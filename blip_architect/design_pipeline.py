@@ -1,7 +1,7 @@
 """Deterministic design compiler. UI labels never authorize scripts, API writes or publication."""
 
 import hashlib, re, json
-from collections import defaultdict, deque
+from collections import defaultdict, deque, Counter
 from .builder import AnalysisError
 from .figma_generate import generate_from_figma
 
@@ -197,6 +197,15 @@ def examples(spec):
 def run(doc, args):
     from .portable import exports
 
+    if 'scope_id' in args:
+        from .sections import scope_snapshot
+        sub=scope_snapshot(doc,args['scope_id'])
+        subset=run(sub,{k:v for k,v in args.items() if k!='scope_id'})
+        subset['artifact_map']['scope_id']=args['scope_id']
+        for key in ('documents','document','generated'):
+            subset.pop(key,None)
+        subset.update(scope_id=args['scope_id'],delivery_ready=False,diagnostic_only=True)
+        return subset
     args = merge_parts(args)
     if args["pipeline"] not in ("plan", "build"):
         raise AnalysisError("PIPELINE_STAGE_INVALID")
@@ -204,6 +213,7 @@ def run(doc, args):
     graph = doc.get("graph")
     if not graph:
         raise AnalysisError("DEEP_SOURCE_REQUIRED")
+    from .sections import examine, END
     override = args.get("overrides", {})
     ignore = args.get("ignore", {})
     if any(i not in found for i in [*override, *ignore]) or any(
@@ -240,6 +250,7 @@ def run(doc, args):
         for uid in (e["source"], e["target"]):
             if uid in frame_set:
                 explicit.add(uid)
+    notes=[]
     for uid, n in found.items():
         if not n.get("characters", "").strip() or n["type"] == "CONNECTOR":
             continue
@@ -263,16 +274,25 @@ def run(doc, args):
         if not target:
             issue(uid, "UNASSIGNED_TEXT")
             continue
+        # Preserve documentation as evidence, never synthesize a chat message from it.
+        if target not in explicit and re.match(
+                r"(?i)^(?:t[ií]tulo|subt[ií]tulo|cabeçalho|header|title|observaç[aã]o|annotation|nota|note)\b",
+                found[target].get("name","")):
+            notes.append(dict(node=target,text=uid))
+            continue
         labels[target].append(uid)
     for uid in sorted(explicit - set(labels) - set(ignore)):
         if uid in frame_set or uid in override:
-            issue(uid, "STATE_WITHOUT_VISIBLE_TEXT")
+            if END.fullmatch(found[uid].get("name","").strip()) and uid not in override:
+                labels[uid]=[]
+            else:
+                issue(uid, "STATE_WITHOUT_VISIBLE_TEXT")
     part_index = {p["id"]: idx for idx, p in enumerate(doc.get("parts", []))}
     for uid, ids in labels.items():
         n = found[uid]
         attrs = dict(override.get(uid, {}))
         chosen = attrs.get("text_node_ids", ids)
-        if not chosen or len(set(chosen)) != len(chosen) or not set(chosen) <= set(ids):
+        if (not chosen and ids) or len(set(chosen)) != len(chosen) or not set(chosen) <= set(ids):
             raise AnalysisError("STATE_TEXT_INVALID")
         name = n.get("name", "")
         bot = attrs.get("bot", groups[uid])
@@ -494,11 +514,34 @@ def run(doc, args):
     metrics["spatial_resolved"]=sum(x["status"]=="inferred" for x in spatial)
     metrics["spatial_review"]=sum(x["status"]=="review" for x in spatial)
     metrics["spatial_transitions"]=sum(x["kind"]=="spatial" for x in proof)
+    metrics["context_notes"]=len(notes)
     metrics["scanned_parts"] = len(doc.get("parts", []))
+    # Partition findings by page. A heading is never a bot selection policy.
+    sections=examine(doc,found,parents,spatial,args["pipeline"]=="build") if spatial else []
+    pages={x["id"]:dict(id=x["id"],name=x.get("name","")[:100],states=0,issues=0)
+           for x in doc["document"].get("children",[]) if x["type"] in ("CANVAS","PAGE")}
+    for label,rows in (("states",index),("issues",issues)):
+        for item in rows:
+            page=next((key for key in ancestors(item["node"]) if key in pages),None)
+            if page:
+                pages[page][label]+=1
+    tested=[s for s in sections if s.get("validated")]
+    metrics.update(section_routes=len(sections), section_passed=len(tested),
+                   section_states=sum(s["states"] for s in tested))
+    active_pages=[x["id"] for x in pages.values() if x["states"]]
+    if len(active_pages)>1 and any(r.get("kind")=="geometry" for r in doc["graph"]["ambiguous"]):
+        if not all(i in override and override[i].get("bot") for i in mapped):
+            issue("root","PAGE_SCOPE_REQUIRED")
+    metrics["ambiguous"]=len(issues)
+    blockers=dict(Counter(x["reason"] for x in issues))
     result = dict(
         ok=True,
         metrics=metrics,
         ready_to_compile=not issues,
+        delivery_ready=False,
+        blockers=blockers,
+        pages=list(pages.values())[:30],
+        independent_tests=sections[:24],
         issues=issues[offset : offset + 30],
         index=index[offset : offset + 30],
         spatial=spatial[offset:offset+30],
@@ -509,6 +552,7 @@ def run(doc, args):
         effects_executed=False,
         artifact_map=dict(
             spatial=spatial,
+            context_notes=notes, independent_tests=sections, pages=list(pages.values()), blockers=blockers,
             states=index,
             edges=proof,
             apis=api_log,
@@ -518,9 +562,11 @@ def run(doc, args):
         ),
     )
     if args["pipeline"] == "plan":
+        result.pop("delivery_ready", None)
         return result
     if issues:
-        return {**result, "ok": False, "error": "DESIGN_RESOLUTION_REQUIRED"}
+        return {**result, "ok": False, "error": "DESIGN_RESOLUTION_REQUIRED",
+                "next":"Revisar os grupos em blockers por página. Os testes independentes não representam o fluxo integral."}
     try:
         built = generate_from_figma(doc, mapping)["generated"]
         out = exports(built["flows"])
@@ -557,6 +603,8 @@ def run(doc, args):
     )
     if metrics["passed"] != len(checks):
         return {**result, "ok": False, "error": "JOURNEY_FAILED"}
-    result["simulation_pending"] = not checks
-    result["delivery_ready"] = bool(checks and not issues and metrics["compiled"] == len(index) > 0 and metrics["passed"] == metrics["journeys"])
+    tested_bots={case.get("bot", spec[0]["id"]) for case in cases}
+    result["untested_bots"]=sorted(set(built["flows"])-tested_bots)
+    result["simulation_pending"] = bool(result["untested_bots"])
+    result["delivery_ready"] = bool(checks and not result["simulation_pending"] and not issues and metrics["compiled"] == len(index) > 0 and metrics["passed"] == metrics["journeys"])
     return {**result, **out}

@@ -35,6 +35,7 @@ def collect_nodes(file: dict) -> dict:
 def generate_from_figma(file: dict, mapping: dict) -> dict:
     if not isinstance(mapping, dict):
         raise AnalysisError("FIGMA_MAPPING_REQUIRED")
+    from .sections import END
     nodes = collect_nodes(file)
     bots = mapping.get("bots", [])
     if not isinstance(bots, list) or not bots:
@@ -62,9 +63,10 @@ def generate_from_figma(file: dict, mapping: dict) -> dict:
                 child = to_scan.pop()
                 if child.get("visible") is False:
                     continue
-                if child.get("type") == "TEXT" and isinstance(
-                    child.get("characters"), str
-                ):
+                selected_ids = item.get("text_node_ids", [])
+                inline = (child.get("type") in ("INSTANCE", "SHAPE_WITH_TEXT")
+                          and isinstance(selected_ids,list) and child.get("id") in selected_ids)
+                if (child.get("type")=="TEXT" or inline) and isinstance(child.get("characters"),str):
                     labels.append(child["characters"])
                     evidence.append(child.get("id"))
                 to_scan.extend(
@@ -82,7 +84,8 @@ def generate_from_figma(file: dict, mapping: dict) -> dict:
                 evidence = selected
             if len(labels) > MAX_MESSAGES or any(len(s) > MAX_TEXT for s in labels):
                 raise AnalysisError("FIGMA_TEXT_LIMIT_REVIEW_REQUIRED")
-            if not labels:
+            if not labels and not (item.get("terminal") and END.fullmatch(node.get("name","").strip())
+                                   and not node.get("characters") and not node.get("children")):
                 raise AnalysisError("FIGMA_MAPPED_FRAME_NO_TEXT_REVIEW_REQUIRED")
             coverage.append(
                 {
