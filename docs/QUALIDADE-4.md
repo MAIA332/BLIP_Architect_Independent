@@ -1,8 +1,16 @@
-# BLIP Architect 4.0.0 · candidato para homologação
+# BLIP Architect 4.1.0 · homologação local
 
-Aplique sobre 3.3.0 depois de atualizar o host e o executor. A nova dependência nativa quickjs 1.19.4 exige atualização do adapter-manager. Publique a versão e selecione-a na instalação desejada. Crie uma missão nova. As missões em andamento mantêm a versão antiga.
+Aplique o diferencial na raiz do plugin 4.0.0. Use o Work2 com suporte a referências pareadas. Publique a versão do plugin e selecione-a no cliente. Missões antigas ficam na versão fixada. Preserve o desenho original para recuperar decisões compatíveis.
 
-## Como testar
+## Referência e validação
+
+Em Referência técnica do cliente, selecione a documentação de API e, como exemplo, um export Builder com objeto flow. Remova segredos e dados pessoais de ambos antes do envio. Confira o deslocamento do horário local em minutos. Salve a revisão conjunta. Abra uma missão nova e peça a validação sem publicação. A referência anterior continua disponível para missões fixadas. Vincular apenas uma nova documentação cria uma revisão sem o exemplo.
+
+O export fornece evidências estruturais. O plugin procura correspondência de mensagens, condições e gravação no contato, origens de campos, variáveis e guardas de chamadas. O código do exemplo não é executado. As regras são parciais e dependem de rótulos e padrões reconhecíveis. Horários são janelas semanais de deslocamento fixo, com abertura inclusiva e fechamento exclusivo. Feriados e mudanças sazonais exigem validação própria. Os exemplos literais de saudação não substituem um classificador.
+
+No Beholder, consulte exports[].inferred para os vínculos, quality[].journeys para os caminhos, errors para achados individuais e issue_groups para os índices por tema. O mecanismo parte da entrada, usa respostas sintéticas dos contratos e limita a exploração a 160 cenários por documento. Uma chegada ao final pode representar erro de negócio. Resultados em espera, transferência incompleta, agentes ausentes e variáveis sem origem precisam de investigação. O agrupamento não aprova nada. Com bloqueios, o plugin entrega diagnóstico e preserva a restrição de exportação. Sem bloqueios, homologue o JSON em ambiente isolado antes de liberar. Não há publicação automática.
+
+## Procedimentos complementares
 
 1. Vincule o desenho e o PDF textual ou a coleção Postman com exemplos de resposta à mesma instalação. Escolha a página e faça a revisão. A recuperação de decisões exige a mesma instalação e versão da fonte.
 2. Peça ao Work2 que valide a jornada a partir da entrada sem contexto artificial, sem publicar. Confira os bloqueios por ID na revisão. No Beholder abra plugin.mapping e examine quality, exports, integrations e gate.

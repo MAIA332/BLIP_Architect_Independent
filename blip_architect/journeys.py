@@ -5,7 +5,7 @@ import json
 import regex
 import tree_sitter_javascript
 from tree_sitter import Language, Parser
-from .builder import AnalysisError,_flow, _ALLOWED_COMPARE, _ALLOWED_HTTP_METHODS
+from .builder import AnalysisError, _flow, _ALLOWED_COMPARE, _ALLOWED_HTTP_METHODS
 from .graph import check, links
 
 JS = Language(tree_sitter_javascript.language())
@@ -155,6 +155,10 @@ def journey(doc, args):
         if m:
             check(lookup(m[1]) is not None, "BINDING_MISSING")
             return lookup(m[1])
+        if args.get("strict") and re.fullmatch(
+            r"\+\d{1,3}\{\{contact.phoneNumber\}\}", x
+        ):
+            return x.split("{")[0] + str(resolve("{{contact.phoneNumber}}"))
         check("{{" not in x, "COMPOSITE_BINDING_UNSUPPORTED")
         return x
 
@@ -170,7 +174,8 @@ def journey(doc, args):
         values = [resolve(v) for v in c["values"]]
         check(values and len(values) <= 100, "VALUES_INVALID")
         if x is None:
-            if args.get("strict"):check(False,"CONDITION_MISSING")
+            if args.get("strict"):
+                check(False, "CONDITION_MISSING")
             return False
         if name == "notEquals":
             return all(as_text(x) != as_text(y) for y in values)
@@ -256,12 +261,24 @@ def journey(doc, args):
                     continue
                 kind, s = a["type"], a.get("settings", {})
                 key = f"{current}:{phase}:{i}"
-                if args.get("strict") and kind=="ExecuteScript":
+                if args.get("strict") and kind == "ExecuteScript":
                     from .runtime4 import execute
-                    ctx[s["outputVariable"]]=execute(s,[lookup(v) for v in s.get("inputVariables",[])])
-                    events.append(dict(action=key,output=s["outputVariable"]))
+
+                    try:
+                        ctx[s["outputVariable"]] = execute(
+                            s,
+                            [lookup(v) for v in s.get("inputVariables", [])],
+                            args.get("epoch"),
+                        )
+                    except AnalysisError as err:
+                        return finish(str(err))
+                    events.append(dict(action=key, output=s["outputVariable"]))
                     continue
-                if kind in SCRIPT | {"ProcessHttp", "ProcessCommand"} or (kind=="ForwardToAgent" and key in mocks):
+                if kind in SCRIPT | {"ProcessHttp", "ProcessCommand"} or (
+                    kind == "ForwardToAgent" and key in mocks
+                ):
+                    if args.get("strict") and key not in mocks:
+                        return finish("MOCK_REQUIRED")
                     check(key in mocks, "MOCK_REQUIRED")
                     mock = mocks[key]
                     if isinstance(mock, list):
@@ -286,19 +303,31 @@ def journey(doc, args):
                     else:
                         ctx.update(mock["context"])
                 elif kind == "SetVariable":
-                    ctx[s["variable"]] = resolve(s["value"])
+                    try:
+                        ctx[s["variable"]] = resolve(s["value"])
+                    except AnalysisError as err:
+                        if args.get("strict"):
+                            return finish(str(err))
+                        raise
                 elif kind == "MergeContact":
+                    if "phoneNumber" in s:
+                        ctx["contact.phoneNumber"] = resolve(s["phoneNumber"])
                     for k, v in s.get("extras", {}).items():
                         ctx["contact.extras." + k] = resolve(v)
-                elif kind in ("Redirect","ForwardToAgent"):
+                elif kind in ("Redirect", "ForwardToAgent"):
                     desk = args.get("desk")
                     if not desk:
-                        return finish("redirect" if kind=="Redirect" else "handoff_pending")
+                        return finish(
+                            "redirect" if kind == "Redirect" else "handoff_pending"
+                        )
                     team = ctx.get("contact.extras.Team", ctx.get("Team"))
                     check(
                         team
                         and team == desk.get("queue")
-                        and (kind=="ForwardToAgent" or resolve(s.get("address")) == desk.get("address"))
+                        and (
+                            kind == "ForwardToAgent"
+                            or resolve(s.get("address")) == desk.get("address")
+                        )
                         and desk.get("address"),
                         "HANDOFF_MISMATCH",
                     )
@@ -310,17 +339,27 @@ def journey(doc, args):
                 else:
                     check(kind in ("TrackEvent", "SendMessage"), "ACTION_UNSUPPORTED")
         try:
-            edge = next((e for e in state["$conditionOutputs"] if active(e)),state.get("$defaultOutput"))
+            edge = next(
+                (e for e in state["$conditionOutputs"] if active(e)),
+                state.get("$defaultOutput"),
+            )
         except AnalysisError as error:
-            if args.get("strict"):return finish(str(error))
+            if args.get("strict"):
+                return finish(str(error))
             raise
         if not edge:
-            if 'session_return' in args and state.get('$title','').startswith('QA CHECKPOINT redirect '):
-                destination=args['session_return']
-                if not destination:return finish('context_required')
-                check(destination in flow and destination!=current,'RETURN_TARGET_INVALID')
+            if "session_return" in args and state.get("$title", "").startswith(
+                "QA CHECKPOINT redirect "
+            ):
+                destination = args["session_return"]
+                if not destination:
+                    return finish("context_required")
+                check(
+                    destination in flow and destination != current,
+                    "RETURN_TARGET_INVALID",
+                )
                 events.append(dict(return_to=destination))
-                return finish('return_to_caller')
+                return finish("return_to_caller")
             return finish("terminal")
         current = resolve(edge["stateId"])
         check(current in flow, "DYNAMIC_DESTINATION_INVALID")

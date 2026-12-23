@@ -330,6 +330,20 @@ def compile_review(doc, payload):
 
             checked["journey_rules"] = rules_for(ref, found)
             documents, proofs = export_entries(found, checked, trials, matrix)
+            from .evidence import automate
+
+            try:
+                for candidate, proof in zip(documents, proofs):
+                    automate(candidate, proof, ref, matrix, found)
+            except (
+                TypeError,
+                ValueError,
+                KeyError,
+                IndexError,
+                AttributeError,
+                RecursionError,
+            ) as err:
+                raise AnalysisError("EVIDENCE_SCHEMA_INCOMPATIBLE") from err
         except AnalysisError as exc:
             result["artifact_map"]["errors"] = [str(exc)]
             result["analysis_report"].update(
@@ -368,12 +382,19 @@ def compile_review(doc, payload):
         )
         trace["gate"] = gate
         if failures:
+            from .evidence import group_issues
+
+            groups = group_issues(failures, found)
+            trace["issue_groups"] = groups
             trace["errors"] = failures
             result["metrics"]["review_errors"] = len(failures)
             result["quality_gate"] = gate
             result["analysis_report"].update(
-                summary=f"Validação funcional bloqueada. {len(failures)} verificações pendentes após a revisão. Ver detalhes no Beholder em quality. Nenhum arquivo liberado.",
-                blockers=[s[:400] for s in failures[:20]],
+                summary=f"Validação funcional bloqueada. {len(failures)} achados agrupados em {len(groups)} temas. {sum(len(p.get('inferred',[])) for p in proofs)} vínculos automáticos. Consulte a revisão para ver os detalhes.",
+                blockers=[
+                    f"{label} ({len(ids)}) · {failures[ids[0]][:240]}"
+                    for label, ids in groups.items()
+                ],
             )
             return result
         summary = (

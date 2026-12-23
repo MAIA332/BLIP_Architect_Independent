@@ -132,7 +132,9 @@ def audit(doc, proof=None):
     for i, s in flow.items():
         if i not in available and i != "fallback":
             add(i, "Bloco sem caminho estático a partir da entrada.")
-        for var in sorted(deps[i][0]):
+        for var in sorted(
+            deps[i][0] - set(proof.get("optional_inputs", {}).get(i, []))
+        ):
             base = var.split("@")[0]
             if base.startswith(
                 ("input.", "contact.", "state.", "calendar.")
@@ -209,31 +211,106 @@ def certify(doc, proof):
             dict(node=data["entry"], reason="Estrutura inválida após normalização.")
         )
     # Only real input strings, never values injected into context or script outputs.
-    queue = deque([["oi"]])
+    scenarios = proof.get("scenarios", [])
+    # Run each contact/calendar example at most once. No injected route values.
+    mock_defaults, variants = proof.pop("mock_plan", ({}, []))
+    scenarios = [{}] + scenarios
+    queue = deque([([x.get("initial_input", "oi")], x) for x in scenarios[:48]])
+    visited = set()
+    mocked = set()
     covered = set()
     traces = []
     attempted = set()
     success = 0
-    while queue and len(traces) < 96:
-        inputs = queue.popleft()
+    while queue and len(traces) < 160:
+        inputs, scenario = queue.popleft()
+        fingerprint = digest([inputs, scenario])
+        if fingerprint in visited:
+            continue
+        visited.add(fingerprint)
         try:
-            res = journey(doc, dict(inputs=inputs, strict=True))
+            env = (
+                {
+                    "contact.identity": "test@example.invalid",
+                    "contact.name": "Test",
+                    "contact.phoneNumber": "11999998888",
+                    "input.message.id": "example",
+                    "calendar.datetime": "2024-01-01T00:00:00Z",
+                }
+                if mock_defaults
+                else {}
+            )
+            if scenario.get("without_phone"):
+                env.pop("contact.phoneNumber", None)
+            env.update(scenario.get("contact", {}))
+            res = journey(
+                doc,
+                dict(
+                    inputs=inputs,
+                    strict=True,
+                    context=env,
+                    epoch=scenario.get("epoch", 1704067200000),
+                    mocks={**mock_defaults, **scenario.get("override", {})},
+                ),
+            )
             path = res["trace"]
+            calls = [e["action"].split(":")[0] for e in res["events"] if "status" in e]
             reason = res["reason"]
         except (AnalysisError, KeyError, TypeError, ValueError) as exc:
             path = []
+            calls = []
             reason = str(exc)[:80]
         traces.append(
-            dict(reason=reason, steps=len(path), last=path[-1] if path else None)
+            dict(
+                reason=reason,
+                steps=len(path),
+                last=path[-1] if path else None,
+                http=[proof["origin"].get(x, x) for x in calls],
+                nodes=[proof["origin"].get(x, x) for x in path],
+                scenario=digest(scenario),
+                input_count=len(inputs),
+            )
         )
         covered.update(path)
+        for key, provider in variants:
+            if (
+                key.split(":")[0] in calls
+                and (key, digest(provider), scenario.get("initial_input")) not in mocked
+            ):
+                mocked.add((key, digest(provider), scenario.get("initial_input")))
+                queue.append(
+                    (
+                        inputs,
+                        dict(
+                            scenario,
+                            override={**scenario.get("override", {}), key: provider},
+                        ),
+                    )
+                )
         if "fallback" in path:
             continue
         if reason == "terminal" and path and exits.get(path[-1]) == "end":
             success += 1
-        if reason == "abandoned" and path and path[-1] not in attempted:
-            queue.append(inputs + ["sample"])
-            attempted.add(path[-1])
+        response_path = (
+            tuple(
+                (e.get("action"), str(e.get("status")))
+                for e in res["events"]
+                if "status" in e
+            )
+            if path
+            else ()
+        )
+        attempt = (
+            path[-1] if path else None,
+            response_path,
+            scenario.get("initial_input"),
+            bool(scenario.get("without_phone")),
+        )
+        if reason == "abandoned" and path and attempt not in attempted:
+            queue.append((inputs + ["sample"], scenario))
+            if scenario.get("without_phone"):
+                queue.append((inputs + ["11988887777"], scenario))
+            attempted.add(attempt)
             candidates = [flow[path[-1]]]
             default = (flow[path[-1]].get("$defaultOutput") or {}).get("stateId")
             if default in flow:
@@ -242,7 +319,15 @@ def certify(doc, proof):
                 for c in edge.get("conditions", []):
                     if c["comparison"] == "equals":
                         for value in c["values"][:12]:
-                            queue.append(inputs + [value])
+                            queue.append((inputs + [value], scenario))
+
+    if queue:
+        issues.append(
+            dict(
+                node=data["entry"],
+                reason="Limite de jornadas atingido. Revise as alternativas não exercitadas.",
+            )
+        )
     required = set(flow) - {"fallback"}
     for t in traces:
         if t["reason"] not in ("terminal", "abandoned", "handoff"):

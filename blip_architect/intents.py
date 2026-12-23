@@ -70,8 +70,45 @@ def interpret(found, graph):
                 and votes[sig] >= 2
                 and "input" in norm(runs[0]["name"])
             ):
-                kind = "user"
-                reason = "input_slot_matches_choices"
+                if (
+                    (
+                        label.endswith("?")
+                        and len(label) > 15
+                        and len(graph["arcs"].get(k, [])) == 1
+                        and roles.get(graph["arcs"][k][0]["to"]) == "input"
+                    )
+                    or (
+                        len(label) > 55
+                        and len(n.get("textRuns", [])) >= 3
+                        and n["textRuns"][0].get("name") == "Time"
+                    )
+                    or (
+                        len(label) > 24
+                        and re.search(
+                            r"\b(?:transferir|atendimento|ajudar|atendente|te orientar|me explique|aguarde)\b",
+                            norm(label),
+                        )
+                        and re.search(
+                            r"\b(?:vou|posso|nosso|nossa|favor|para te)\b", norm(label)
+                        )
+                    )
+                ):
+                    kind = "message"
+                    reason = "assistant_speech_and_layout"
+                elif norm(label) in ("opcao",) or re.fullmatch(
+                    r"\{\{[^{}]+\}\}\s*\d{1,2}:\d{2}", label
+                ):
+                    kind = "input"
+                    reason = "explicit_answer_slot"
+                elif re.fullmatch(r"oi|ola|hello|hi", norm(label)) and all(
+                    roles.get(src) in ("anchor", "start", "wire")
+                    for src, _ in inbound[k]
+                ):
+                    kind = "answer"
+                    reason = "greeting_at_entry"
+                else:
+                    kind = "user"
+                    reason = "input_slot_matches_choices"
         speaker = graph.get("journey_rules", {}).get(k, {}).get("speaker")
         if speaker:
             if role != "message" or kind in ("answer", "menu", "unknown"):
@@ -100,6 +137,10 @@ def lower(doc, proof, ir, found):
         s = flow[i]
         kind = ir[k]["kind"]
         cards = s["$contentActions"]
+        if kind == "input" and ir[k]["basis"] == "explicit_answer_slot":
+            from .builder import _input
+
+            cards[:] = [_input(i, "answer")]
         if kind in ("answer", "user", "unknown"):
             cards.clear()
             if kind == "unknown":

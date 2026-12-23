@@ -4,7 +4,7 @@ import re, json
 from .builder import AnalysisError
 
 
-def execute(settings, values):
+def execute(settings, values, epoch=None):
     import quickjs
 
     fn = settings.get("function", "run")
@@ -21,6 +21,8 @@ def execute(settings, values):
     ctx.set_max_stack_size(262144)
     ctx.set_time_limit(0.03)
     try:
+        if type(epoch) is int:
+            ctx.eval("Date.now=function(){return " + str(epoch) + ";}")
         out = ctx.eval(
             src
             + "\n;JSON.stringify("
