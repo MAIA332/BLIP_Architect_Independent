@@ -566,6 +566,9 @@ def run(doc, args):
     )
     if args["pipeline"] == "plan":
         result.pop("delivery_ready", None)
+        if args.get("audit_pages") is True and doc.get("reader") and doc.get("graph"):
+            from .source_review import review
+            return review(doc,result)
         return result
     if issues:
         return {**result, "ok": False, "error": "DESIGN_RESOLUTION_REQUIRED",

@@ -1,10 +1,10 @@
-# BLIP Architect 2.5.0
+# BLIP Architect 2.5.1
 
 Especialista independente do Van Gogh para Builder, WhatsApp, APIs e Desk. Compatível com o protocolo portátil v2, manifesto 1.0 e API mínima 1.1. São 26 capacidades, das quais 21 de cálculo no Work 2.
 
 ## Atualização
 
-Aplique o diferencial sobre 2.4.0 na raiz do repositório independente, ao lado de manifest.json. Consulte [a leitura integral e a auditoria](docs/FIGMA-INTEGRAL.md). Para uma única seleção pequena veja [o roteiro REST](docs/CASO-FIGMA-REST.md). Preserve a pasta .git do seu repositório. Envie à main e sincronize a origem em Plugins. O Van Gogh com adapter-manager instala o adaptador automaticamente. Nenhum serviço adicional no Coolify é necessário.
+Aplique o diferencial sobre 2.5.0 na raiz do repositório independente, ao lado de manifest.json. Consulte [a leitura integral e a auditoria](docs/FIGMA-INTEGRAL.md). Para uma única seleção pequena veja [o roteiro REST](docs/CASO-FIGMA-REST.md). Preserve a pasta .git do seu repositório. Envie à main e sincronize a origem em Plugins. O Van Gogh com adapter-manager instala o adaptador automaticamente. Nenhum serviço adicional no Coolify é necessário.
 
 Publique a release, atualize as ativações e instale a versão no cliente desejado. Verifique a saúde e comece pelos cálculos. O hash da versão nova requer revisão antes de permitir rede e configuração de destinos de escrita. Nunca aprove um hash sem revisar o código. A publicação do fluxo no Builder continua manual.
 
