@@ -149,7 +149,8 @@ def audit(doc, proof=None):
                     + "”? Falta uma origem verificável.",
                 )
             elif base.startswith("resource."):
-                add(i, "Recurso externo a vincular: " + base[:100])
+                if base not in proof.get("deployment_inputs",{}).get(i,[]):
+                    add(i, "Recurso externo a vincular: " + base[:100])
             else:
                 add(i, "Variável sem definição garantida: " + base[:100])
         if re.match(r"^(setas?|varal|arrows?)\b", s.get("$title", ""), re.I):
@@ -222,7 +223,7 @@ def certify(doc, proof):
     traces = []
     attempted = set()
     success = 0
-    while queue and len(traces) < 160:
+    while queue and len(traces) < 320:
         inputs, scenario = queue.popleft()
         fingerprint = digest([inputs, scenario])
         if fingerprint in visited:

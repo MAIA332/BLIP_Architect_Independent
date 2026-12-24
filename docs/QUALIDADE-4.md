@@ -1,6 +1,11 @@
-# BLIP Architect 4.2.0 · homologação local
+# BLIP Architect 4.3.0 · homologação local
 
-Aplique o diferencial na raiz do plugin 4.1.0. Use o Work2 com suporte a referências pareadas. Publique a versão do plugin e selecione-a no cliente. Missões antigas ficam na versão fixada. Preserve o desenho original para recuperar decisões compatíveis.
+Aplique o diferencial na raiz do plugin 4.2.0. Use o Work2 com suporte a referências pareadas. Publique a versão do plugin e selecione-a no cliente. Missões antigas ficam na versão fixada. Preserve o desenho original para recuperar decisões compatíveis.
+
+## Autonomia 4.3
+A compilação reaplica a página e as decisões fixadas. Expressões de saudação de uma referência são lidas como dados. Um vocabulário compatível orienta correspondência literal normalizada. A técnica é uma aproximação, não reproduz toda a expressão do exemplo. Uma origem HTTP de sessão exige retorno de erro e evidência da referência. Confira esses vínculos em exports[].inferred.
+
+Os nomes de recursos HTTP gerados para URLs e autenticação ficam em deployment_required. Configure os valores no ambiente de destino antes de ativar. O PR não autoriza publicação no Builder. execution_stops agrupa as interrupções com contagem, causa e trecho de caminho. A validação continua exigindo cobertura integral e nenhuma falha bloqueante. Sem evidência de eventos, agentes, filas ou regras comerciais, a IA pode resumir a dúvida, mas a compilação não simula uma decisão de negócio ausente.
 
 ## Referência e validação
 
@@ -8,7 +13,7 @@ Em Referência técnica do cliente, selecione a documentação de API e, como ex
 
 O export fornece evidências estruturais. O plugin procura correspondência de mensagens, condições e gravação no contato, origens de campos, variáveis e guardas de chamadas. O código do exemplo não é executado. As regras são parciais e dependem de rótulos e padrões reconhecíveis. Horários são janelas semanais de deslocamento fixo, com abertura inclusiva e fechamento exclusivo. Feriados e mudanças sazonais exigem validação própria. Os exemplos literais de saudação não substituem um classificador.
 
-No Beholder, consulte exports[].inferred para os vínculos, quality[].journeys para os caminhos, errors para achados individuais e issue_groups para os índices por tema. O mecanismo parte da entrada, usa respostas sintéticas dos contratos e limita a exploração a 160 cenários por documento. Uma chegada ao final pode representar erro de negócio. Resultados em espera, transferência incompleta, agentes ausentes e variáveis sem origem precisam de investigação. O agrupamento não aprova nada. Com bloqueios, o plugin entrega diagnóstico e preserva a restrição de exportação. Sem bloqueios, homologue o JSON em ambiente isolado antes de liberar. Não há publicação automática.
+No Beholder, consulte exports[].inferred para os vínculos, quality[].journeys para os caminhos, errors para achados individuais e issue_groups para os índices por tema. O mecanismo parte da entrada, usa respostas sintéticas dos contratos e limita a exploração a 320 cenários por documento. Uma chegada ao final pode representar erro de negócio. Resultados em espera, transferência incompleta, agentes ausentes e variáveis sem origem precisam de investigação. O agrupamento não aprova nada. Com bloqueios, o plugin entrega diagnóstico e preserva a restrição de exportação. Sem bloqueios, homologue o JSON em ambiente isolado antes de liberar. Não há publicação automática.
 
 ## Procedimentos complementares
 

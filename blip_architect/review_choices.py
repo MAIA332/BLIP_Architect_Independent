@@ -357,6 +357,10 @@ def compile_review(doc, payload):
 
         audits = [certify(doc, p) for doc, p in zip(documents, proofs)]
         trace["quality"] = audits
+        from .repair import triage
+        stops = trace["execution_stops"] = triage(audits, proofs)
+        config_keys = sorted({v for proof in proofs for names in proof.get("deployment_inputs",{}).values() for v in names})
+        trace["deployment_required"] = config_keys
         failures = list(
             dict.fromkeys(
                 str(e["node"]) + " · " + e["reason"]
@@ -384,13 +388,16 @@ def compile_review(doc, payload):
         if failures:
             from .evidence import group_issues
 
+            priority = {v["node"]:i for i,v in enumerate(stops)}
+            failures.sort(key=lambda x:(priority.get(x.split(" · ")[0],len(priority)),
+                                        "Execução interrompida" in x))
             groups = group_issues(failures, found)
             trace["issue_groups"] = groups
             trace["errors"] = failures
             result["metrics"]["review_errors"] = len(failures)
             result["quality_gate"] = gate
             result["analysis_report"].update(
-                summary=f"Validação funcional bloqueada. {len(failures)} achados agrupados em {len(groups)} temas. {sum(len(p.get('inferred',[])) for p in proofs)} vínculos automáticos. Consulte a revisão para ver os detalhes.",
+                summary=f"Validação funcional bloqueada. {len(stops)} pontos de interrupção. {len(failures)} achados em {len(groups)} temas. {len(config_keys)} recursos para implantação. {sum(len(p.get('inferred',[])) for p in proofs)} vínculos automáticos. Consulte a revisão para ver os detalhes.",
                 blockers=[
                     f"{label} ({len(ids)}) · {failures[ids[0]][:240]}"
                     for label, ids in groups.items()
@@ -398,6 +405,7 @@ def compile_review(doc, payload):
             )
             return result
         summary = (
+            f"{len(config_keys)} recursos a configurar antes de ativar. " +
             f"{len(documents)} arquivos Builder gerados e validados para importação. "
             f"{sum(len(t['tests']) for t in trials)} testes no grafo. "
             f"{sum(len(p['setup']) for p in proofs)} configurações para conferir no Beholder em exports → setup. "

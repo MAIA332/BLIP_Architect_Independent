@@ -946,7 +946,7 @@ def automate(doc, proof, ref, rows, found):
         if set(by) != {"sim", "nao"}:
             continue
         yes, no = by["sim"], by["nao"]
-        if "origem" in label and "401" in label and "token expirado" in label:
+        if "origem" in label and "token expirado" in label and ("401" in label or "origem do usuario" in label):
             sources = []
             for j, st in flow.items():
                 row = nearest(j)
@@ -1013,6 +1013,18 @@ def automate(doc, proof, ref, rows, found):
             yes["conditions"] = [condition(initial, examples[0])]
             yes["conditions"][0]["values"] = examples
             s["$conditionOutputs"] = [yes, no]
+            from .repair import vocabulary
+            words = vocabulary(human, examples)
+            if words:
+                output = "greeting" + digest(k)[:12]
+                script(s,output,[initial],
+                    'function run(v){var t=String(v||"").toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").replace(/[!?.,]+$/,"").trim();return '+
+                    json.dumps(words)+'.indexOf(t)>=0;}')
+                yes["conditions"]=[condition(output,"true")]
+                no["conditions"]=[condition(output,"false")]
+                record(k,"reference_lexicon",dict(terms=len(words),sha256=digest(words),examples=examples))
+                contexts.extend([dict(initial_input=e) for e in examples])
+                continue
             for example in examples[:1]:
                 contexts.append(dict(initial_input=example))
             record(k, "literal_examples", dict(examples=examples, partial=True))
@@ -1066,6 +1078,8 @@ def automate(doc, proof, ref, rows, found):
             "section_prompt",
             dict(prompt=dest, capture=origin.get(after) if capture else None),
         )
+    from .repair import external_settings
+    external_settings(doc, proof)
     proof["mock_plan"] = mocks_for(flow, api)
     proof["sha256"] = digest(doc)
 

@@ -1,6 +1,6 @@
-[Guia de validação 4.2 e limites](docs/QUALIDADE-4.md)
+[Guia de validação 4.3 e limites](docs/QUALIDADE-4.md)
 
-# BLIP Architect 4.2.0
+# BLIP Architect 4.3.0
 
 Especialista independente do Van Gogh para Builder, WhatsApp, APIs e Desk. Compatível com o protocolo portátil v2, manifesto 1.0 e API mínima 1.1. São 26 capacidades, das quais 21 de cálculo no Work 2.
 
